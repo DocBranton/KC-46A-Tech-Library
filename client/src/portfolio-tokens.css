@@ -1,0 +1,33 @@
+/* Reused from DocBranton/idea-forge-II client/src/foundry.css blob 52624a4d48b430c6308b6f9f4aaa29b567f0d378; application-specific layout follows separately. */
+:root {
+  --bg-0: #050910;
+  --bg-1: #07101c;
+  --bg-2: #0a1628;
+  --bg-3: #0d1d33;
+  --bg-4: #10243c;
+  --sidebar: #050d18;
+  --card: rgba(9, 22, 40, 0.78);
+  --line: rgba(80, 170, 220, 0.22);
+  --line-strong: rgba(90, 200, 255, 0.42);
+  --cyan: #3ee0ff;
+  --cyan-2: #19c6e8;
+  --blue: #1f7bff;
+  --blue-2: #1460e0;
+  --purple: #8b5cf6;
+  --purple-2: #6d3df0;
+  --green: #34e28a;
+  --amber: #f5c542;
+  --red: #ff4d5a;
+  --text: #e8f2ff;
+  --muted: #8aa3bd;
+  --dim: #5d758e;
+  --radius: 10px;
+  --sidebar-w: 300px;
+  --topbar-h: 64px;
+  --hero-h: 340px;
+  --hero-band-h: 76px;
+  --font: "Barlow", "Segoe UI", sans-serif;
+  --font-cond: "Barlow Condensed", "Arial Narrow", "Barlow", sans-serif;
+  --font-ui: "IBM Plex Sans", "Barlow", sans-serif;
+  color-scheme: dark;
+}

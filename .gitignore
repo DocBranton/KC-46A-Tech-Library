@@ -14,3 +14,6 @@ corpuses/Sample/**
 !corpuses/Sample/Graphics/ICN-DEMO-001.svg
 !corpuses/Sample/Manifest.txt
 !corpuses/Sample/Manifest-exc.txt
+
+/bundle-source/
+/.databricks/

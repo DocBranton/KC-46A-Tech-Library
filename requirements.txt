@@ -2,4 +2,4 @@
 # cgmkit needs Pillow: its interpreter decodes raster cells embedded in CGM
 # files, and the SVG backend embeds those cells as PNG data URIs.
 # Pillow builds with wheels for the app runtime — no compilation needed.
-Pillow
+Pillow==13.0.0

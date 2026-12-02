@@ -1,0 +1,30 @@
+bundle:
+  name: technical-publications-navigator
+  databricks_cli_version: '1.25.0'
+
+include:
+  - resources/*.yml
+
+variables:
+  app_name:
+    description: Explicitly approved Databricks app name for this target.
+
+sync:
+  paths:
+    - bundle-source/app
+  include:
+    - bundle-source/app/**
+  exclude:
+    - bundle-source/app/**/.gitkeep
+
+targets:
+  dev:
+    default: true
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+  test:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+# No operational production target until the access and data boundary is approved.

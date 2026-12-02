@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { informationHandling } from './lib/information-handling.mjs';
+import { createAcknowledgment, notice, noticeHash } from './lib/access-acknowledgment.mjs';
 // AFRL / 711 HPW / RHW
 // November 2026
 // Distribution C: U.S. Government Agencies and their Contractors
@@ -11,6 +13,12 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CorpusIndex, within } from './lib/corpus.mjs';
 import { renderDm, renderPm } from './lib/render.mjs';
+import {sourceFile,securityHeaders,sameOrigin} from './lib/security.mjs';
+import {makeWingman} from './lib/wingman.mjs';
+import {workspaceTokenProvider} from './lib/workspace-auth.mjs';
+const credentials={host:process.env.DATABRICKS_HOST,clientId:process.env.DATABRICKS_CLIENT_ID,clientSecret:process.env.DATABRICKS_CLIENT_SECRET,token:process.env.DATABRICKS_TOKEN};
+const tokenProvider=(credentials.clientId&&credentials.clientSecret)||credentials.token?workspaceTokenProvider(credentials):undefined;
+const wingman=makeWingman({host:process.env.DATABRICKS_HOST,tokenProvider,allowedEndpoints:process.env.SI_ALLOWED_ENDPOINTS,enabled:process.env.SI_ENABLED==='1'});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORPUSES_DIR = path.resolve(process.env.CORPUSES_DIR || path.join(__dirname, 'corpuses'));
@@ -52,6 +60,31 @@ const state = {
 };
 
 let index = null;
+const acknowledgment=createAcknowledgment({
+ enabled:process.env.PUBS_ACK_MODE==='synthetic' && DEFAULT_CORPUS==='Sample' && informationHandling(process.env,DEFAULT_CORPUS)==='development',
+ auditPath:process.env.PUBS_ACK_AUDIT_PATH,
+ secure:process.env.PUBS_ACK_LOCAL_HTTP!=='1'
+});
+function accessPage(res,status=200,message=''){
+ // Preserve the origin on same-origin HTML form POSTs; never send a referrer cross-origin.
+ res.setHeader('Referrer-Policy','same-origin');
+ const enabled=acknowledgment.enabled;
+ const label=enabled?'CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED':'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
+ const body='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Technical Data Access Acknowledgment</title><link rel="stylesheet" href="/styles.css"></head><body class="ack-page"><div class="handling-banner handling-top">'+label+'</div><main class="ack-card"><p class="ack-kicker">U.S. AIR FORCE · TECHNICAL PUBLICATIONS NAVIGATOR</p><h1>'+notice.title+'</h1><h2>DISTRIBUTION STATEMENT D</h2><p>'+xmlEscape(notice.text)+'</p><p class="ack-message" role="status">'+xmlEscape(message||(!enabled?'Access unavailable: operational acknowledgment configuration has not been approved.':''))+'</p>'+(enabled?'<form method="post" action="/acknowledgment"><input type="hidden" name="version" value="'+notice.version+'"><input type="hidden" name="hash" value="'+noticeHash+'"><label class="ack-check"><input type="checkbox" name="confirmed" value="yes"> I have read and acknowledge these requirements.</label><div class="ack-actions"><button name="decision" value="DECLINED">Decline</button><button name="decision" value="ACKNOWLEDGED">Acknowledge &amp; Continue</button></div></form>':'')+'<p class="ack-kicker">Notice '+notice.version+' · Synthetic test only</p></main><div class="handling-banner handling-bottom">'+label+'</div></body></html>';
+ return sendText(res,status,body,'text/html; charset=utf-8');
+}
+async function acknowledgmentRoute(req,res){
+ if(req.method==='GET'||req.method==='HEAD')return accessPage(res);
+ if(!sameOrigin(req)||!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return accessPage(res,403,'Invalid request.');
+ let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>2048)return accessPage(res,413,'Request too large.')}
+ const p=new URLSearchParams(raw),decision=p.get('decision');
+ if(decision==='ACKNOWLEDGED'&&p.get('confirmed')!=='yes')return accessPage(res,400,'Select the acknowledgment checkbox before continuing.');
+ try{const cookie=await acknowledgment.decide(req,decision,p.get('version'),p.get('hash'));res.setHeader('Set-Cookie',cookie);
+ if(decision==='DECLINED')return accessPage(res,403,'Access declined. No technical data has been released.');
+ res.writeHead(303,{'Location':'/workspace/','Cache-Control':'no-store'});return res.end();
+ }catch(err){console.error('Acknowledgment write failed:',err?.code||err?.name||'Error');return accessPage(res,503,'Acknowledgment could not be recorded. Access denied.')}
+}
+
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body);
@@ -112,8 +145,7 @@ function runPython(args) {
  * unreadable input, missing Python, timeout).
  */
 async function renderCgm(relPath, { format, picture, width }) {
-  const abs = path.resolve(index.root, relPath);
-  if (!within(index.root, abs)) throw new Error('path escapes the corpus');
+  const abs = await sourceFile(index.root, relPath, 16*1024*1024);
   const stat = await fs.stat(abs);
   const key = crypto
     .createHash('sha1')
@@ -131,6 +163,7 @@ async function renderCgm(relPath, { format, picture, width }) {
   const pending = cgmInFlight.get(key);
   if (pending) return pending;
 
+  if(cgmInFlight.size>=3)throw new Error('Conversion capacity reached');
   const job = (async () => {
     await fs.mkdir(CGM_CACHE_DIR, { recursive: true });
     const args = ['-m', 'cgmkit', abs, '--picture', String(picture), `--${format}`, cachePath];
@@ -200,6 +233,8 @@ function renderContext(record) {
 async function handleApi(req, res, url) {
   const route = url.pathname;
 
+  // Standalone viewer never trusts forwarded identity headers.
+  if (route === '/api/me') return sendJson(res,200,null);
   if (route === '/api/corpuses') {
     return sendJson(res, 200, { corpuses: await listCorpuses(), current: state.corpus });
   }
@@ -207,6 +242,7 @@ async function handleApi(req, res, url) {
   if (route === '/api/status') {
     return sendJson(res, 200, {
       corpus: state.corpus,
+      informationHandling: informationHandling(process.env,state.corpus),
       cgmEnabled: CGM_ENABLED,
       status: state.status,
       progress: state.progress,
@@ -223,6 +259,16 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (route === '/api/wingman/models') return sendJson(res,200,await wingman.models());
+  if (route === '/api/wingman/research') {
+    if(!sameOrigin(req))return sendJson(res,403,{error:'Cross-origin request rejected'});
+    if(req.method!=='POST')return sendJson(res,405,{error:'POST required'});
+    if(!String(req.headers['content-type']||'').startsWith('application/json'))return sendJson(res,415,{error:'JSON required'});
+    let raw=''; for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>8192)return sendJson(res,413,{error:'Request too large'});}
+    let input;try{input=JSON.parse(raw)}catch{return sendJson(res,400,{error:'Invalid JSON'});}
+    if(!input||typeof input.question!=='string'||input.question.trim().length<2||input.question.length>1000)return sendJson(res,400,{error:'Question must contain 2–1000 characters'});
+    return sendJson(res,200,await wingman.research(index,{question:input.question,category:typeof input.category==='string'?input.category.slice(0,80):'',endpoint:typeof input.endpoint==='string'?input.endpoint:'',allowModel:input.allowModel===true}));
+  }
   if (route === '/api/stats') return sendJson(res, 200, index.stats());
   if (route === '/api/publications') return sendJson(res, 200, { publications: index.publications() });
   if (route === '/api/chapters') return sendJson(res, 200, { chapters: index.chapters() });
@@ -244,7 +290,7 @@ async function handleApi(req, res, url) {
     if (!record || record.kind !== 'dm') return sendJson(res, 404, { error: 'Data module not found' });
     let bytes;
     try {
-      bytes = await fs.readFile(path.join(index.root, record.path));
+      bytes = await fs.readFile(await sourceFile(index.root,record.path,8*1024*1024));
     } catch {
       return sendJson(res, 404, { error: 'Source file is no longer readable' });
     }
@@ -258,7 +304,7 @@ async function handleApi(req, res, url) {
     if (!record || record.kind !== 'pm') return sendJson(res, 404, { error: 'Publication module not found' });
     let bytes;
     try {
-      bytes = await fs.readFile(path.join(index.root, record.path));
+      bytes = await fs.readFile(await sourceFile(index.root,record.path,8*1024*1024));
     } catch {
       return sendJson(res, 404, { error: 'Source file is no longer readable' });
     }
@@ -291,7 +337,8 @@ async function handleApi(req, res, url) {
     }
     res.writeHead(200, {
       'Content-Type': out.mime,
-      'Cache-Control': 'max-age=3600',
+      ...(out.mime==='image/svg+xml'?{'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}:{}),
+      'Cache-Control': 'private, no-store',
       'Content-Length': out.data.length,
     });
     return res.end(out.data);
@@ -305,13 +352,14 @@ async function handleApi(req, res, url) {
     if (!within(index.root, abs)) return sendJson(res, 403, { error: 'Path escapes the corpus' });
     let data;
     try {
-      data = await fs.readFile(abs);
+      data = await fs.readFile(await sourceFile(index.root,rel));
     } catch {
       return sendJson(res, 404, { error: 'Asset not found' });
     }
     const headers = {
+      ...(ext==='.svg'?{'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}:{}),
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
-      'Cache-Control': 'max-age=3600',
+      'Cache-Control': 'private, no-store',
       'Content-Length': data.length,
     };
     if (url.searchParams.get('download') || !MIME[ext]) {
@@ -324,26 +372,42 @@ async function handleApi(req, res, url) {
   return sendJson(res, 404, { error: 'Unknown API route' });
 }
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+export async function handleRequest(req, res) {
+  securityHeaders(res);
   try {
+    const url = new URL(req.url, 'http://localhost');
+    if(!['GET','HEAD'].includes(req.method)&&!(['/api/wingman/research','/acknowledgment'].includes(url.pathname)&&req.method==='POST'))return sendJson(res,405,{error:'Method not allowed'});
+    if (url.pathname === '/acknowledgment') return await acknowledgmentRoute(req,res);
     if (url.pathname === '/healthz') {
       const ok = state.status === 'ready';
       return sendJson(res, ok ? 200 : 503, {
         status: state.status,
-        corpus: state.corpus,
-        progress: state.progress,
-        error: state.error,
-        stats: index?.stats() ?? null,
+
       });
     }
-    if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+    if (url.pathname.startsWith('/api/')) {
+      if (!acknowledgment.valid(req)) return sendJson(res,403,{error:'Access acknowledgment required'});
+      return await handleApi(req,res,url);
+    }
+    if (['/','/index.html','/workspace','/workspace/','/workspace/index.html'].includes(url.pathname)&&!acknowledgment.valid(req)){
+      res.writeHead(303,{'Location':'/acknowledgment','Cache-Control':'no-store'});return res.end();
+    }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return sendText(res, 405, 'Method not allowed');
     }
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      return sendFile(res, path.join(UI_DIR, 'index.html'));
+      return await sendFile(res, path.join(UI_DIR, 'index.html'));
+    }
+    if (url.pathname === '/workspace/' || url.pathname === '/workspace') {
+      return await sendFile(res, path.join(UI_DIR, 'workspace', 'index.html'));
+    }
+    if (/^\/workspace\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/u.test(url.pathname)) {
+      return await sendFile(res, path.join(UI_DIR, 'workspace', 'assets', path.basename(url.pathname)));
+    }
+    if (/^\/workspace\/hero\/[A-Za-z0-9_-]+\.(?:png|webp|jpe?g)$/u.test(url.pathname)) {
+      try { return await sendFile(res,path.join(UI_DIR,'workspace','hero',path.basename(url.pathname))); }
+      catch (err) { if(err.code==='ENOENT')return sendText(res,404,'Hero asset not installed');throw err; }
     }
     if (url.pathname === '/app.js') return sendFile(res, path.join(UI_DIR, 'app.js'));
     if (url.pathname === '/styles.css') return sendFile(res, path.join(UI_DIR, 'styles.css'));
@@ -354,11 +418,11 @@ const server = http.createServer(async (req, res) => {
     return sendText(res, 404, 'Not found');
   } catch (err) {
     console.error(err);
-    return sendJson(res, 500, { error: err.message || 'Internal server error' });
+    return sendJson(res, 500, { error: 'Internal server error' });
   }
-});
+}
 
-async function boot() {
+export async function boot() {
   const root = corpusPath();
   console.log(`Corpus root: ${root}`);
   console.log(`Cache directory: ${CACHE_DIR}`);
@@ -410,8 +474,11 @@ console.log('November 2026');
 console.log('Distribution C: U.S. Government Agencies and their Contractors');
 console.log('');
 
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const server = http.createServer(handleRequest);
 server.listen(PORT, () => {
   console.log(`S1000D viewer listening on http://localhost:${PORT}`);
   console.log(`Corpus: ${state.corpus}`);
   boot();
 });
+}

@@ -5,14 +5,25 @@
 command:
   - sh
   - -c
-  - PORT=${DATABRICKS_APP_PORT} exec node server.js
+  - npm run build:ui && PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
 
 env:
+  - name: PUBS_ACK_MODE
+    value: synthetic
+  - name: PUBS_ACK_AUDIT_PATH
+    value: /tmp/ietm-cache/demo-acknowledgments.jsonl
+  # Synthetic PoC only; changing banner does not grant authorization.
+  - name: PORTFOLIO_HANDLING_MODE
+    value: development
   - name: CORPUS_NAME
     value: Sample
+  - name: SI_ENABLED
+    value: '0'
+  - name: CGM_ENABLED
+    value: '1'
   - name: CACHE_DIR
     value: /tmp/ietm-cache
 
 health_check:
-  path: /api/status
+  path: /healthz
   timeout_seconds: 120

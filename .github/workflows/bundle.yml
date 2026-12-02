@@ -1,0 +1,71 @@
+name: DAB validation
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Resolve candidate lockfile for review
+        if: ${{ hashFiles('package-lock.json') == '' }}
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          python -c 'import pathlib,base64; b=base64.b64encode(pathlib.Path("package-lock.json").read_bytes()).decode(); print("\\n".join("LOCK_CHUNK:"+b[i:i+3000] for i in range(0,len(b),3000)))'
+      - name: Stage committed synthetic application
+        run: python scripts/prepare-bundle.py
+      - name: Verify payload contract
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("bundle-source")
+          manifest = json.loads((root / "manifest.json").read_text())
+          files = manifest["files"]
+          import hashlib
+          for name, digest in files.items():
+              assert hashlib.sha256((root / "app" / name).read_bytes()).hexdigest() == digest
+          assert all(n.startswith("corpuses/Sample/") for n in files if n.startswith("corpuses/"))
+          assert "client/public/hero/Logo.png" in files
+          assert "client/public/hero/IMG_0145.jpeg" in files
+          assert not any(n.startswith(".github/") for n in files)
+          print("Payload integrity verified")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dab-payload-manifest
+          path: bundle-source/manifest.json
+          if-no-files-found: error
+  authenticated-validate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: bundle-contract
+    runs-on: ubuntu-latest
+    environment: appkit-validation
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VAR_app_name: ${{ vars.DATABRICKS_APP_NAME }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
+        with:
+          version: '1.25.0'
+      - name: Stage and validate only
+        run: |
+          test -n "$DATABRICKS_HOST" && test -n "$DATABRICKS_CLIENT_ID" && test -n "$DATABRICKS_CLIENT_SECRET" && test -n "$BUNDLE_VAR_app_name"
+          python3 scripts/prepare-bundle.py
+          databricks bundle validate -t dev
+          databricks bundle validate -t test
