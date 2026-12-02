@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-export const aircraftProfiles={kc46a:{designation:'KC-46A PEGASUS',background:'kc46a-f22-background.webp'}} as const;
+export const aircraftProfiles={kc46a:{designation:'KC-46A PEGASUS',background:'IMG_0145.jpeg'}} as const;
 export function MissionHero({expanded,onToggle,onResearch,aircraft='kc46a'}:{expanded:boolean;onToggle:()=>void;onResearch:()=>void;aircraft?:keyof typeof aircraftProfiles}){
  const profile=aircraftProfiles[aircraft];
  const [brandUnavailable,setBrandUnavailable]=useState(false);
