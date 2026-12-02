@@ -345,6 +345,12 @@ export async function handleRequest(req, res) {
     if (url.pathname === '/' || url.pathname === '/index.html') {
       return sendFile(res, path.join(UI_DIR, 'index.html'));
     }
+    if (url.pathname === '/workspace/' || url.pathname === '/workspace') {
+      return await sendFile(res, path.join(UI_DIR, 'workspace', 'index.html'));
+    }
+    if (/^\/workspace\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/u.test(url.pathname)) {
+      return await sendFile(res, path.join(UI_DIR, 'workspace', 'assets', path.basename(url.pathname)));
+    }
     if (url.pathname === '/app.js') return sendFile(res, path.join(UI_DIR, 'app.js'));
     if (url.pathname === '/styles.css') return sendFile(res, path.join(UI_DIR, 'styles.css'));
     if (url.pathname === '/favicon.ico') {
