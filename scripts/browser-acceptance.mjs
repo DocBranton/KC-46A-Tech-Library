@@ -15,6 +15,18 @@ try {
  const identity=await page.request.get('http://localhost:8000/api/me',{headers:{'x-forwarded-user':'synthetic-spoof'}});
  assert.equal(await identity.json(),null);
  await page.screenshot({path:'screenshots/01-mission-overview.png',fullPage:true});
+ await page.getByRole('button',{name:'Explorer −',exact:true}).click();
+ const rail=page.locator('.collapsed-explorer');
+ await rail.waitFor();
+ assert.deepEqual(await rail.locator('a').allTextContents(),['AMM','FIM','IPD','NDT','SIMR','SSM','SWPM','WDM']);
+ assert.equal(await rail.locator('svg,img').count(),0);
+ await rail.getByRole('link',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:true}).click();
+ await page.locator('main .result').first().waitFor();
+ assert.equal(await rail.getByRole('link',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:true}).getAttribute('aria-current'),'page');
+ await page.screenshot({path:'screenshots/08-collapsed-publication-menu.png',fullPage:true});
+ await page.getByRole('button',{name:'Explorer +',exact:true}).click();
+ await page.getByRole('link',{name:'Mission overview',exact:true}).click();
+ await page.getByRole('heading',{name:'Discover. Understand. Verify.'}).waitFor();
  await page.getByRole('button',{name:'Expand drawer',exact:true}).click();
  await page.getByRole('button',{name:'Narrow drawer',exact:true}).waitFor();
  await page.screenshot({path:'screenshots/06-expanded-wingman.png',fullPage:true});
