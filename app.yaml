@@ -5,14 +5,16 @@
 command:
   - sh
   - -c
-  - PORT=${DATABRICKS_APP_PORT} exec node server.js
+  - PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
 
 env:
   - name: CORPUS_NAME
     value: Sample
+  - name: CGM_ENABLED
+    value: '0'
   - name: CACHE_DIR
     value: /tmp/ietm-cache
 
 health_check:
-  path: /api/status
+  path: /healthz
   timeout_seconds: 120
