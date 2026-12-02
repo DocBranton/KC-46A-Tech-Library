@@ -11,6 +11,8 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CorpusIndex, within } from './lib/corpus.mjs';
 import { renderDm, renderPm } from './lib/render.mjs';
+import {makeWingman} from './lib/wingman.mjs';
+const wingman=makeWingman({host:process.env.DATABRICKS_HOST,token:process.env.DATABRICKS_TOKEN,allowedEndpoints:process.env.SI_ALLOWED_ENDPOINTS,enabled:process.env.SI_ENABLED==='1'});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORPUSES_DIR = path.resolve(process.env.CORPUSES_DIR || path.join(__dirname, 'corpuses'));
@@ -223,6 +225,15 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (route === '/api/wingman/models') return sendJson(res,200,await wingman.models());
+  if (route === '/api/wingman/research') {
+    if(req.method!=='POST')return sendJson(res,405,{error:'POST required'});
+    if(!String(req.headers['content-type']||'').startsWith('application/json'))return sendJson(res,415,{error:'JSON required'});
+    let raw=''; for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>8192)return sendJson(res,413,{error:'Request too large'});}
+    let input;try{input=JSON.parse(raw)}catch{return sendJson(res,400,{error:'Invalid JSON'});}
+    if(!input||typeof input.question!=='string'||input.question.trim().length<2||input.question.length>1000)return sendJson(res,400,{error:'Question must contain 2–1000 characters'});
+    return sendJson(res,200,await wingman.research(index,{question:input.question,category:typeof input.category==='string'?input.category.slice(0,80):'',endpoint:typeof input.endpoint==='string'?input.endpoint:'',allowModel:input.allowModel===true}));
+  }
   if (route === '/api/stats') return sendJson(res, 200, index.stats());
   if (route === '/api/publications') return sendJson(res, 200, { publications: index.publications() });
   if (route === '/api/chapters') return sendJson(res, 200, { chapters: index.chapters() });
