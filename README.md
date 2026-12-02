@@ -1,5 +1,7 @@
 # TO Navigator
 
-Mock-only development baseline migrated from ietm-viewer. Original repository unchanged. Preserve the original corpus hierarchy and relative references. Set CORPUS_DIR or CORPUSES_DIR and CORPUS_NAME; keep CACHE_DIR outside the original content. Never commit operational technical publications or graphics.
+Mock-only development. Configure `CORPUS_DIR` or `CORPUSES_DIR` and `CORPUS_NAME`; keep `CACHE_DIR` outside source content. Existing folder structure and relative references are preserved. Never commit operational technical publications or graphics.
 
-**Not deployment ready:** upstream cgmkit/interpreter.py and cgmkit/svg.py could not be retrieved. Empty sample folder scaffolding only; no real content copied. Runtime validation and AppKit integration outstanding.
+Run `npm install`, `npm test`, then `npm start`. Sample is the default corpus. CGM conversion is disabled by default; do not enable `CGM_ENABLED=1` until missing converter modules are restored and validated. Source CGM references and downloads are retained. Native SVG/raster viewing is independent of CGM conversion.
+
+Synthetic fixtures are not authorized maintenance data. AppKit, SI retrieval and operational validation are outstanding.

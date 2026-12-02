@@ -19,13 +19,14 @@ const CACHE_DIR = path.resolve(process.env.CACHE_DIR || path.join(__dirname, '.c
 const UI_DIR = path.join(__dirname, 'ui');
 const CGM_CACHE_DIR = path.join(CACHE_DIR, 'cgm');
 const CGM_CACHE_VERSION = 1;
+const CGM_ENABLED = /^(1|true|yes)$/iu.test(process.env.CGM_ENABLED || '');
 const PYTHON = process.env.PYTHON || 'python3';
 // Databricks Apps exposes the listening port via DATABRICKS_APP_PORT (also
 // substituted into the app.yaml command as $PORT). Honored in that order.
 const PORT = Number(process.env.PORT) || Number(process.env.DATABRICKS_APP_PORT) || 8000;
 const DEFAULT_CORPUS = process.env.CORPUS_NAME
   || process.env.CORPUS
-  || (CORPUS_DIR ? path.basename(CORPUS_DIR) : 'From_KC46');
+  || (CORPUS_DIR ? path.basename(CORPUS_DIR) : 'Sample');
 const FORCE_REINDEX = /^(1|true|yes)$/iu.test(process.env.FORCE_REINDEX || '');
 
 const ALLOWED_ASSET_EXT = new Set(['.cgm', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.tif', '.tiff', '.webp']);
@@ -206,6 +207,7 @@ async function handleApi(req, res, url) {
   if (route === '/api/status') {
     return sendJson(res, 200, {
       corpus: state.corpus,
+      cgmEnabled: CGM_ENABLED,
       status: state.status,
       progress: state.progress,
       error: state.error,
@@ -229,6 +231,7 @@ async function handleApi(req, res, url) {
     const result = index.search({
       q: url.searchParams.get('q') ?? '',
       chapter: url.searchParams.get('chapter') ?? '',
+      category: url.searchParams.get('category') ?? '',
       limit: url.searchParams.get('limit') ?? 100,
       offset: url.searchParams.get('offset') ?? 0,
     });
@@ -271,6 +274,7 @@ async function handleApi(req, res, url) {
     const abs = path.resolve(index.root, rel);
     if (!within(index.root, abs)) return sendJson(res, 403, { error: 'Path escapes the corpus' });
 
+    if (!CGM_ENABLED) return sendSvg(res, 200, cgmFallbackSvg(rel, 'Conversion deferred; source file remains available.'));
     const format = (url.searchParams.get('format') ?? 'svg').toLowerCase() === 'png' ? 'png' : 'svg';
     const picture = Math.max(0, Math.trunc(Number(url.searchParams.get('picture')) || 0));
     const rawWidth = Number(url.searchParams.get('width'));

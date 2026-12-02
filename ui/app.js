@@ -46,6 +46,8 @@ async function pollStatus() {
     return;
   }
   state.corpus = status.corpus || state.corpus;
+  state.cgmEnabled = status.cgmEnabled === true;
+  document.querySelector('.prototype-label').textContent = state.corpus === 'Sample' ? 'MOCK DATA' : 'PROTOTYPE';
   $('#corpusName').textContent = state.corpus;
 
   if (status.status === 'ready') {
@@ -126,7 +128,7 @@ function route() {
   if (path === 'pm') return showPm(params.get('path'));
   if (path === 'chapter') return showChapter(params.get('code'));
   if (path === 'search') return showSearchPage(params.get('q') || '');
-  if (path === 'browse') return showBrowse();
+  if (path === 'browse') return showBrowse(params.get('category') || '');
   return showHome();
 }
 
@@ -252,11 +254,11 @@ async function showChapter(code) {
   }
 }
 
-async function showBrowse() {
+async function showBrowse(category = '') {
   setView('<div class="loading">Loading data modules…</div>');
   try {
-    const data = await api('/api/search?limit=1000');
-    setView(resultList('All data modules', data, '#/browse'));
+    const data = await api('/api/search?limit=1000&category=' + encodeURIComponent(category));
+    setView(resultList(category ? esc(category) : 'All data modules', data, '#/browse'));
   } catch (err) {
     setView(`<div class="error-box">Could not load modules.<br>${esc(err.message)}</div>`);
   }
@@ -309,8 +311,11 @@ function showHome() {
       <p>Browse the <b>${esc(state.corpus)}</b> corpus by publication, ATA chapter, or search.
       Explore source XML, publication relationships and technical illustrations. Search currently matches indexed metadata; verify applicability and revision against the authorized source.</p>
     </section>
+    <div class="capability-note">${state.cgmEnabled ? 'CGM conversion enabled' : 'CGM conversion deferred — SVG and raster illustrations remain available.'}${state.corpus === 'Sample' ? ' Synthetic demonstration only; not approved technical data.' : ''}</div>
     <div class="stat-grid">${cards}</div>
     <p style="margin:-10px 0 26px"><a href="#/browse">Browse all ${Number(stats.dataModules || 0).toLocaleString()} data modules →</a></p>
+    <h2 class="section-title">Explore by publication type</h2>
+    <div class="category-grid">${[['AMM','Aircraft Maintenance Manual'],['FIM','Fault Isolation Manual'],['Illustrated Parts Data','Parts discovery'],['NDT','Nondestructive Testing'],['SIMR','Structural Inspection & Maintenance Requirements'],['SSM','System Schematic Manual'],['SWPM','Standard Wiring Practices Manual'],['WDM','Wiring Diagram Manual']].map(([key,label]) => `<a class="pub-card" href="#/browse?category=${encodeURIComponent(key)}"><div class="pc-title">${esc(key)}</div><div class="pc-meta">${esc(label)}</div></a>`).join('')}</div>
     <h2 class="section-title">Publications</h2>
     <div class="pub-grid">${latest}</div>
   `);
@@ -395,7 +400,7 @@ function openFigure(img) {
 }
 view.addEventListener('click', event => {
   const img = event.target.closest('.graphic img');
-  if (img && !img.closest('a')) openFigure(img);
+  if (img && img.complete && img.naturalWidth) { event.preventDefault(); openFigure(img); }
 });
 view.addEventListener('keydown', event => {
   if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.graphic img')) {
@@ -404,7 +409,7 @@ view.addEventListener('keydown', event => {
 });
 new MutationObserver(() => {
   view.querySelectorAll('.graphic img:not([tabindex])').forEach(img => {
-    if (!img.closest('a')) { img.tabIndex = 0; img.setAttribute('aria-label', (img.alt || 'Technical illustration') + ' — open viewer'); }
+    { img.tabIndex = 0; img.setAttribute('aria-label', (img.alt || 'Technical illustration') + ' — open viewer'); }
   });
 }).observe(view, {childList:true, subtree:true});
 dialog.querySelectorAll('[data-zoom]').forEach(button => button.addEventListener('click', () => setFigureZoom(figureZoom + Number(button.dataset.zoom))));
