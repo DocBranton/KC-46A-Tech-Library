@@ -45,3 +45,6 @@ body{padding-top:var(--handling-h);padding-bottom:var(--handling-h)}
 .workspace>.portfolio-dock{top:var(--shell-top);height:calc(100vh - var(--shell-top) - var(--handling-h));max-height:calc(100vh - var(--shell-top) - var(--handling-h))}
 .illustration-dialog{max-height:calc(100vh - 2 * var(--handling-h) - 24px)}
 @media(max-width:1150px){.workspace>aside,.workspace>.portfolio-dock{position:relative;top:auto;max-height:none}.workspace>.portfolio-dock{height:700px}}
+
+/* Native modal top layer requires its own non-overlapping marking bands. */
+.illustration-dialog{padding-top:calc(16px + var(--handling-h));padding-bottom:calc(16px + var(--handling-h))}.illustration-dialog .handling-banner{position:absolute}.illustration-stage{max-height:calc(80vh - 2 * var(--handling-h))}
