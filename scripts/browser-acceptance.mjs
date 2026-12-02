@@ -92,7 +92,8 @@ try {
  await page.screenshot({path:'screenshots/08-collapsed-publication-menu.png',fullPage:true});
  await page.getByRole('button',{name:'Explorer +',exact:true}).click();
  await page.getByRole('link',{name:'Mission overview',exact:true}).click();
- await page.getByRole('heading',{name:'Discover. Understand. Verify.'}).waitFor();
+ await page.getByRole('link',{name:'Mission overview',exact:true}).and(page.locator('[aria-current="page"]')).waitFor();
+ await page.locator('main .tiles').waitFor();
  const ask=page.getByRole('button',{name:'Ask SI Wingman',exact:false});
  const dock=page.locator('#si-wingman-dock');
  assert.equal(await dock.isVisible(),false);

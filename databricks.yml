@@ -20,7 +20,9 @@ sync:
 targets:
   dev:
     default: true
-    mode: development
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
   test:
     mode: production
     workspace:

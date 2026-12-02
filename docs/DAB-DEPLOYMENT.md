@@ -41,3 +41,5 @@ Rollback is a separately authorized redeployment of a previously approved commit
 Dependency lockfile and reproducible build, authenticated AppKit testing, app permissions,
 actual DAB validation, protected deployment workflow, and operational access controls
 remain outstanding. No authorized operational corpus or persistent audit backend is included.
+
+Commercial PoC target host: https://dbc-045433f3-7964.cloud.databricks.com (workspace 7474654475322205). App name: tech-pubs-navigator. DAB creates the application; no manual provisioning or binding. The dev target uses production deployment mode for a stable app name and deployment state, while all app data and handling remain synthetic. Target credentials and workspace permissions are not yet verified.
