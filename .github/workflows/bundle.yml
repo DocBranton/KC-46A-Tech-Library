@@ -17,13 +17,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Resolve candidate lockfile for review
-        if: ${{ hashFiles('package-lock.json') == '' }}
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          python -c 'import pathlib,base64; b=base64.b64encode(pathlib.Path("package-lock.json").read_bytes()).decode(); print("\\n".join("LOCK_CHUNK:"+b[i:i+3000] for i in range(0,len(b),3000)))'
       - name: Stage committed synthetic application
-        run: python scripts/prepare-bundle.py
+        run: python scripts/prepare-bundle.py --require-lock
       - name: Verify payload contract
         run: |
           python - <<'PY'
@@ -55,6 +50,7 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
       BUNDLE_VAR_app_name: ${{ vars.DATABRICKS_APP_NAME }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -63,9 +59,27 @@ jobs:
       - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
         with:
           version: '1.25.0'
+      - name: Check deployment configuration
+        shell: bash
+        run: |
+          for key in DATABRICKS_HOST DATABRICKS_CLIENT_ID DATABRICKS_CLIENT_SECRET BUNDLE_VAR_app_name; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing required configuration: $key"
+              exit 1
+            fi
+          done
+          if [[ "${DATABRICKS_HOST%/}" != 'https://dbc-045433f3-7964.cloud.databricks.com' || "$BUNDLE_VAR_app_name" != 'tech-pubs-navigator' ]]; then
+            echo '::error::Target does not match the authorized commercial PoC.'
+            exit 1
+          fi
+      - name: Verify OAuth M2M identity
+        run: |
+          if ! databricks current-user me >/dev/null; then
+            echo '::error::OAuth M2M authentication failed. Verify service principal assignment, client ID and OAuth secret.'
+            exit 1
+          fi
+          echo 'OAuth M2M identity verified.'
       - name: Stage and validate only
         run: |
-          test -n "$DATABRICKS_HOST" && test -n "$DATABRICKS_CLIENT_ID" && test -n "$DATABRICKS_CLIENT_SECRET" && test -n "$BUNDLE_VAR_app_name"
-          python3 scripts/prepare-bundle.py
+          python3 scripts/prepare-bundle.py --require-lock
           databricks bundle validate -t dev
-          databricks bundle validate -t test
