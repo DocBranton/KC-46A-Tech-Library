@@ -9,6 +9,9 @@ variables:
   app_name:
     description: Explicitly approved Databricks app name for this target.
 
+  app_manager:
+    description: Authorized workspace user to manage this app.
+
 sync:
   paths:
     - bundle-source/app

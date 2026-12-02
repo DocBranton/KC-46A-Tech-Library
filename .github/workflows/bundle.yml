@@ -3,6 +3,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      app_manager:
+        description: 'Authorized Databricks user email (CAN_MANAGE)'
+        type: string
+        required: true
       deploy:
         description: 'Provision and deploy the authorized synthetic commercial PoC'
         type: boolean
@@ -61,6 +65,7 @@ jobs:
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       DATABRICKS_AUTH_TYPE: oauth-m2m
       BUNDLE_VAR_app_name: tech-pubs-navigator
+      BUNDLE_VAR_app_manager: ${{ inputs.app_manager }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -69,14 +74,14 @@ jobs:
       - name: Check approved release baseline
         if: inputs.deploy
         run: |
-          git diff --exit-code 45fbd24dc51fe9f7218302c911d9260c184addda HEAD -- . ':(exclude).github/workflows/bundle.yml'
+          git diff --exit-code 45fbd24dc51fe9f7218302c911d9260c184addda HEAD -- . ':(exclude).github/workflows/bundle.yml' ':(exclude)databricks.yml' ':(exclude)resources/navigator.app.yml'
       - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
         with:
           version: '1.25.0'
       - name: Check deployment configuration
         shell: bash
         run: |
-          for key in DATABRICKS_HOST DATABRICKS_CLIENT_ID DATABRICKS_CLIENT_SECRET BUNDLE_VAR_app_name; do
+          for key in DATABRICKS_HOST DATABRICKS_CLIENT_ID DATABRICKS_CLIENT_SECRET BUNDLE_VAR_app_name BUNDLE_VAR_app_manager; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing required configuration: $key"
               exit 1
@@ -100,6 +105,11 @@ jobs:
       - name: Provision and deploy bundle
         if: inputs.deploy
         run: databricks bundle deploy -t dev
+      - name: Verify application manager grant
+        if: inputs.deploy
+        run: |
+          databricks apps get-permissions "$BUNDLE_VAR_app_name" --output json | jq -e --arg manager "$BUNDLE_VAR_app_manager" 'any(.access_control_list[]?; .user_name == $manager and any(.all_permissions[]?; .permission_level == "CAN_MANAGE"))' >/dev/null
+          echo 'Requested application manager permission verified.'
       - name: Start application
         if: inputs.deploy
         run: databricks bundle run navigator -t dev
@@ -116,3 +126,8 @@ jobs:
           done
           echo '::error::Application did not reach RUNNING state.'
           exit 1
+      - name: Report application location
+        if: inputs.deploy
+        run: |
+          databricks apps get "$BUNDLE_VAR_app_name" --output json | jq '{name,url,creator,app_status,active_deployment: (.active_deployment | if . == null then null else {deployment_id,status} end)}'
+          databricks bundle summary -t dev

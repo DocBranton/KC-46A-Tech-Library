@@ -4,3 +4,6 @@ resources:
       name: ${var.app_name}
       description: USAF Technical Publications Navigator - synthetic demonstration only
       source_code_path: ../bundle-source/app
+      permissions:
+        - user_name: ${var.app_manager}
+          level: CAN_MANAGE
