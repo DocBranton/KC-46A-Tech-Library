@@ -16,3 +16,6 @@ aside form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}aside form b
 
 /* Allow full publication names to wrap without clipping. */
 .navitem{white-space:normal;overflow-wrap:normal;line-height:1.4}.tiles a strong{font-size:15px;line-height:1.35;white-space:normal;overflow-wrap:normal}.tiles a{min-height:110px}
+
+/* Compact publication rail: abbreviations only, no icons. */
+.workspace>.collapsed-explorer{padding:12px 6px}.collapsed-explorer h2{text-align:center;font-size:10px;letter-spacing:.08em;color:var(--muted);margin:6px 0 12px}.collapsed-explorer .navitem{text-align:center;font-size:12px;font-weight:600;letter-spacing:.025em;padding:10px 2px;white-space:nowrap;border-left:2px solid transparent;border-radius:4px}.collapsed-explorer .navitem[aria-current=page]{border-left-color:var(--cyan)}@media(max-width:1150px){.collapsed-explorer nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.collapsed-explorer h2{margin:0 8px}.collapsed-explorer .navitem{padding:8px 12px}}
