@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+__pycache__/
+*.pyc
+.env
+.env.*
+corpuses/*
+!corpuses/Sample/
+corpuses/Sample/*
+!corpuses/Sample/**/
+!corpuses/Sample/**/.gitkeep

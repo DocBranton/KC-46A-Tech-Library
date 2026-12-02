@@ -1,7 +1,5 @@
 # TO Navigator
 
-USAF-inspired technical publication discovery workspace. Development uses synthetic data only. Original IETM repository remains unchanged.
+Mock-only development baseline migrated from ietm-viewer. Original repository unchanged. Preserve the original corpus hierarchy and relative references. Set CORPUS_DIR or CORPUSES_DIR and CORPUS_NAME; keep CACHE_DIR outside the original content. Never commit operational technical publications or graphics.
 
-Preserve source corpus directory hierarchy and relative references. Configure `CORPUS_DIR` or `CORPUSES_DIR` and `CORPUS_NAME`; keep `CACHE_DIR` outside the source corpus. Never commit actual technical publications or graphics.
-
-Baseline migration in progress; CGM dependency completeness and runtime validation are required before deployment.
+**Not deployment ready:** upstream cgmkit/interpreter.py and cgmkit/svg.py could not be retrieved. Empty sample folder scaffolding only; no real content copied. Runtime validation and AppKit integration outstanding.
