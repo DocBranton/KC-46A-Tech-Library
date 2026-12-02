@@ -101,7 +101,7 @@ def arc_centre(
 ) -> tuple[list[Point], bool]:
     """Circular arc from a centre plus start/end direction vectors.
 
-    ``close`` is ``None``, ``"chord"" or """pie""".
+    ``close`` is None, chord, or pie.
     """
     ls = _norm(start_vector)
     le = _norm(end_vector)
