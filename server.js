@@ -66,6 +66,8 @@ const acknowledgment=createAcknowledgment({
  secure:process.env.PUBS_ACK_LOCAL_HTTP!=='1'
 });
 function accessPage(res,status=200,message=''){
+ // Preserve the origin on same-origin HTML form POSTs; never send a referrer cross-origin.
+ res.setHeader('Referrer-Policy','same-origin');
  const enabled=acknowledgment.enabled;
  const label=enabled?'CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED':'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
  const body='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Technical Data Access Acknowledgment</title><link rel="stylesheet" href="/styles.css"></head><body class="ack-page"><div class="handling-banner handling-top">'+label+'</div><main class="ack-card"><p class="ack-kicker">U.S. AIR FORCE · TECHNICAL PUBLICATIONS NAVIGATOR</p><h1>'+notice.title+'</h1><h2>DISTRIBUTION STATEMENT D</h2><p>'+xmlEscape(notice.text)+'</p><p class="ack-message" role="status">'+xmlEscape(message||(!enabled?'Access unavailable: operational acknowledgment configuration has not been approved.':''))+'</p>'+(enabled?'<form method="post" action="/acknowledgment"><input type="hidden" name="version" value="'+notice.version+'"><input type="hidden" name="hash" value="'+noticeHash+'"><label class="ack-check"><input type="checkbox" name="confirmed" value="yes"> I have read and acknowledge these requirements.</label><div class="ack-actions"><button name="decision" value="DECLINED">Decline</button><button name="decision" value="ACKNOWLEDGED">Acknowledge &amp; Continue</button></div></form>':'')+'<p class="ack-kicker">Notice '+notice.version+' · Synthetic test only</p></main><div class="handling-banner handling-bottom">'+label+'</div></body></html>';
