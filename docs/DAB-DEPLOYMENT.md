@@ -43,3 +43,16 @@ actual DAB validation, protected deployment workflow, and operational access con
 remain outstanding. No authorized operational corpus or persistent audit backend is included.
 
 Commercial PoC target host: https://dbc-045433f3-7964.cloud.databricks.com (workspace 7474654475322205). App name: tech-pubs-navigator. DAB creates the application; no manual provisioning or binding. The dev target uses production deployment mode for a stable app name and deployment state, while all app data and handling remain synthetic. Target credentials and workspace permissions are not yet verified.
+
+## Personal workspace deployment experiment
+
+The commercial deployment workflow offers personal-quota-test (a distinct app and
+bundle state) and dev (the existing app, retaining the original deployment state).
+Both targets sync source to the designated user's personal workspace. Before either
+run, create the folder .bundle/technical-publications-navigator under the designated
+user's home and grant the GitHub service principal CAN_MANAGE on that folder only.
+Do not change the existing dev root_path or state_path.
+If the parallel app is rejected by quota, retain the error and select dev to relocate
+the existing app source. No automatic retry, quota bypass, deletion or destruction.
+If the parallel app succeeds, verify its acknowledgment and UI and its source path
+before separately authorizing deletion of the original deployment.

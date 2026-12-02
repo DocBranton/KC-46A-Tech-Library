@@ -7,6 +7,14 @@ on:
         description: 'Authorized Databricks user email (CAN_MANAGE)'
         type: string
         required: true
+      target:
+        description: 'Parallel quota test or relocate existing app'
+        type: choice
+        options:
+          - personal-quota-test
+          - dev
+        default: personal-quota-test
+        required: true
       deploy:
         description: 'Provision and deploy the authorized synthetic commercial PoC'
         type: boolean
@@ -64,7 +72,8 @@ jobs:
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       DATABRICKS_AUTH_TYPE: oauth-m2m
-      BUNDLE_VAR_app_name: tech-pubs-navigator
+      BUNDLE_TARGET: ${{ inputs.target }}
+      BUNDLE_VAR_app_name: ${{ inputs.target == 'personal-quota-test' && 'tech-pubs-navigator-test' || 'tech-pubs-navigator' }}
       BUNDLE_VAR_app_manager: ${{ inputs.app_manager }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -74,22 +83,29 @@ jobs:
       - name: Check approved release baseline
         if: inputs.deploy
         run: |
-          git diff --exit-code 45fbd24dc51fe9f7218302c911d9260c184addda HEAD -- . ':(exclude).github/workflows/bundle.yml' ':(exclude)databricks.yml' ':(exclude)resources/navigator.app.yml'
+          git diff --exit-code a29888b284ffdb9c94d8f0e4700deee6d59377eb HEAD -- . ':(exclude).github/workflows/bundle.yml' ':(exclude)databricks.yml' ':(exclude)docs/DAB-DEPLOYMENT.md'
       - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
         with:
           version: '1.25.0'
       - name: Check deployment configuration
         shell: bash
         run: |
-          for key in DATABRICKS_HOST DATABRICKS_CLIENT_ID DATABRICKS_CLIENT_SECRET BUNDLE_VAR_app_name BUNDLE_VAR_app_manager; do
+          for key in DATABRICKS_HOST DATABRICKS_CLIENT_ID DATABRICKS_CLIENT_SECRET BUNDLE_VAR_app_name BUNDLE_VAR_app_manager BUNDLE_TARGET; do
             if [[ -z "${!key}" ]]; then
               echo "::error::Missing required configuration: $key"
               exit 1
             fi
           done
-          if [[ "${DATABRICKS_HOST%/}" != 'https://dbc-045433f3-7964.cloud.databricks.com' || "$BUNDLE_VAR_app_name" != 'tech-pubs-navigator' ]]; then
-            echo '::error::Target does not match the authorized commercial PoC.'
+          if [[ "${DATABRICKS_HOST%/}" != 'https://dbc-045433f3-7964.cloud.databricks.com' ]]; then
+            echo '::error::Target workspace does not match the authorized commercial PoC.'
             exit 1
+          fi
+          case "$BUNDLE_TARGET:$BUNDLE_VAR_app_name" in
+            dev:tech-pubs-navigator|personal-quota-test:tech-pubs-navigator-test) ;;
+            *) echo '::error::Unexpected target or app name.'; exit 1 ;;
+          esac
+          if [[ ! "$BUNDLE_VAR_app_manager" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+            echo '::error::Expected a workspace user email.'; exit 1
           fi
       - name: Verify OAuth M2M identity
         run: |
@@ -98,13 +114,18 @@ jobs:
             exit 1
           fi
           echo 'OAuth M2M identity verified.'
+      - name: Check personal source directory
+        run: |
+          parent="/Workspace/Users/$BUNDLE_VAR_app_manager/.bundle/technical-publications-navigator"
+          databricks workspace get-status "$parent" --output json | jq -e '.object_type == "DIRECTORY"' >/dev/null
+          echo "Source destination: $parent/$BUNDLE_TARGET/files"
       - name: Stage and validate only
         run: |
           python3 scripts/prepare-bundle.py --require-lock
-          databricks bundle validate -t dev
+          databricks bundle validate -t "$BUNDLE_TARGET"
       - name: Provision and deploy bundle
         if: inputs.deploy
-        run: databricks bundle deploy -t dev
+        run: databricks bundle deploy -t "$BUNDLE_TARGET"
       - name: Verify application manager grant
         if: inputs.deploy
         run: |
@@ -112,7 +133,7 @@ jobs:
           echo 'Requested application manager permission verified.'
       - name: Start application
         if: inputs.deploy
-        run: databricks bundle run navigator -t dev
+        run: databricks bundle run navigator -t "$BUNDLE_TARGET"
       - name: Verify application running
         if: inputs.deploy
         timeout-minutes: 15
@@ -130,4 +151,5 @@ jobs:
         if: inputs.deploy
         run: |
           databricks apps get "$BUNDLE_VAR_app_name" --output json | jq '{name,url,creator,app_status,active_deployment: (.active_deployment | if . == null then null else {deployment_id,status} end)}'
-          databricks bundle summary -t dev
+          databricks apps get "$BUNDLE_VAR_app_name" --output json | jq -e --arg path "/Workspace/Users/$BUNDLE_VAR_app_manager/.bundle/technical-publications-navigator/$BUNDLE_TARGET/files/" '(.active_deployment.source_code_path // "") | startswith($path)'
+          databricks bundle summary -t "$BUNDLE_TARGET"
