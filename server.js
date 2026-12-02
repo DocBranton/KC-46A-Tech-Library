@@ -403,6 +403,10 @@ export async function handleRequest(req, res) {
     if (/^\/workspace\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/u.test(url.pathname)) {
       return await sendFile(res, path.join(UI_DIR, 'workspace', 'assets', path.basename(url.pathname)));
     }
+    if (/^\/workspace\/hero\/[A-Za-z0-9_-]+\.(?:png|webp)$/u.test(url.pathname)) {
+      try { return await sendFile(res,path.join(UI_DIR,'workspace','hero',path.basename(url.pathname))); }
+      catch (err) { if(err.code==='ENOENT')return sendText(res,404,'Hero asset not installed');throw err; }
+    }
     if (url.pathname === '/app.js') return sendFile(res, path.join(UI_DIR, 'app.js'));
     if (url.pathname === '/styles.css') return sendFile(res, path.join(UI_DIR, 'styles.css'));
     if (url.pathname === '/favicon.ico') {
