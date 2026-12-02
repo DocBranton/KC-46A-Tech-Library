@@ -13,7 +13,10 @@ import { CorpusIndex, within } from './lib/corpus.mjs';
 import { renderDm, renderPm } from './lib/render.mjs';
 import {sourceFile,securityHeaders,sameOrigin} from './lib/security.mjs';
 import {makeWingman} from './lib/wingman.mjs';
-const wingman=makeWingman({host:process.env.DATABRICKS_HOST,token:process.env.DATABRICKS_TOKEN,allowedEndpoints:process.env.SI_ALLOWED_ENDPOINTS,enabled:process.env.SI_ENABLED==='1'});
+import {workspaceTokenProvider} from './lib/workspace-auth.mjs';
+const credentials={host:process.env.DATABRICKS_HOST,clientId:process.env.DATABRICKS_CLIENT_ID,clientSecret:process.env.DATABRICKS_CLIENT_SECRET,token:process.env.DATABRICKS_TOKEN};
+const tokenProvider=(credentials.clientId&&credentials.clientSecret)||credentials.token?workspaceTokenProvider(credentials):undefined;
+const wingman=makeWingman({host:process.env.DATABRICKS_HOST,tokenProvider,allowedEndpoints:process.env.SI_ALLOWED_ENDPOINTS,enabled:process.env.SI_ENABLED==='1'});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORPUSES_DIR = path.resolve(process.env.CORPUSES_DIR || path.join(__dirname, 'corpuses'));
