@@ -32,6 +32,9 @@
   },
   "overrides": {
     "ws": "8.23.0",
-    "vite": "$vite"
+    "vite": "$vite",
+    "gcp-metadata": {
+      "gaxios": "7.3.1"
+    }
   }
 }
