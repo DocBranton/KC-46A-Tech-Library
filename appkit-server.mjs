@@ -8,7 +8,7 @@ await createApp({
   onPluginsReady(appkit) {
     appkit.server.extend(app => {
       app.use((req,res,next) => {
-        if (!viewerRoutes.has(req.path)) return next();
+        if (!viewerRoutes.has(req.path) && !req.path.startsWith('/workspace/') && req.path !== '/workspace') return next();
         if (!['GET','HEAD'].includes(req.method)) return res.sendStatus(405);
         return handleRequest(req,res);
       });
