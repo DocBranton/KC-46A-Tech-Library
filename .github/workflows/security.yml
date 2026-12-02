@@ -29,7 +29,10 @@ jobs:
           git show -s --format=%T HEAD > evidence/tree.txt
           printf '%s\n' "$GITHUB_RUN_ID" > evidence/run.txt
       - name: Resolve dependencies without lifecycle scripts
-        run: npm install --ignore-scripts
+        run: if test -f package-lock.json; then npm ci --ignore-scripts; else npm install --ignore-scripts; fi
+      - name: Record dependency reproducibility
+        run: |
+          if git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then echo committed-lockfile; else echo discovery-only-lockfile; fi > evidence/dependency-baseline.txt
       - name: Record dependency tree and toolchain
         run: |
           npm ls --all --json > evidence/npm-tree.json
