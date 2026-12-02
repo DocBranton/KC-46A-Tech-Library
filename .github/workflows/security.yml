@@ -30,6 +30,11 @@ jobs:
           printf '%s\n' "$GITHUB_RUN_ID" > evidence/run.txt
       - name: Resolve dependencies without lifecycle scripts
         run: npm install --ignore-scripts
+      - name: Record dependency tree and toolchain
+        run: |
+          npm ls --all --json > evidence/npm-tree.json
+          node --version > evidence/node-version.txt
+          npm --version > evidence/npm-version.txt
       - name: JavaScript SBOM
         run: |
           npm sbom --sbom-format cyclonedx > evidence/node-sbom.cdx.json
@@ -46,7 +51,7 @@ jobs:
         continue-on-error: true
       - name: npm vulnerability audit
         id: npm
-        run: npm audit --audit-level=high --json > evidence/npm-audit.json
+        run: npm audit --audit-level=moderate --json > evidence/npm-audit.json
         continue-on-error: true
       - name: Static application security testing
         id: sast
