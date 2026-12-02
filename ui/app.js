@@ -45,6 +45,8 @@ async function pollStatus() {
     state.pollTimer = setTimeout(pollStatus, 1200);
     return;
   }
+  const handlingLabel = status.informationHandling === 'cui' ? 'CUI' : status.informationHandling === 'development' ? 'CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED' : 'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
+  document.querySelectorAll('[data-handling-banner]').forEach(el => { el.textContent = handlingLabel; });
   state.corpus = status.corpus || state.corpus;
   state.cgmEnabled = status.cgmEnabled === true;
   document.querySelector('.prototype-label').textContent = state.corpus === 'Sample' ? 'MOCK DATA' : 'PROTOTYPE';
