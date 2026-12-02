@@ -13,7 +13,7 @@ env:
   - name: SI_ENABLED
     value: '0'
   - name: CGM_ENABLED
-    value: '0'
+    value: '1'
   - name: CACHE_DIR
     value: /tmp/ietm-cache
 
