@@ -27,8 +27,17 @@ try {
  await page.getByRole('button',{name:'Explorer +',exact:true}).click();
  await page.getByRole('link',{name:'Mission overview',exact:true}).click();
  await page.getByRole('heading',{name:'Discover. Understand. Verify.'}).waitFor();
+ const ask=page.getByRole('button',{name:'Ask SI Wingman',exact:false});
+ const dock=page.locator('#si-wingman-dock');
+ assert.equal(await dock.isVisible(),false);
+ const closedWidth=await page.locator('main').evaluate(el=>el.getBoundingClientRect().width);
+ await ask.click();
+ await dock.waitFor();
+ const normalWidth=await page.locator('main').evaluate(el=>el.getBoundingClientRect().width);
+ assert.ok(normalWidth<closedWidth);
  await page.getByRole('button',{name:'Expand drawer',exact:true}).click();
  await page.getByRole('button',{name:'Narrow drawer',exact:true}).waitFor();
+ assert.ok(await page.locator('main').evaluate(el=>el.getBoundingClientRect().width)<normalWidth);
  await page.screenshot({path:'screenshots/06-expanded-wingman.png',fullPage:true});
  await page.getByRole('button',{name:'Narrow drawer',exact:true}).click();
  await page.getByRole('heading',{name:'Capt. Mira',exact:true}).waitFor();
@@ -38,6 +47,10 @@ try {
  await page.getByRole('button',{name:'Change',exact:true}).click();
  await page.getByRole('button',{name:'Capt. Mira',exact:false}).click();
  await page.getByLabel('Research question').fill('What is fictional?');
+ await page.getByRole('button',{name:'Close SI Wingman',exact:true}).click();
+ assert.equal(await dock.isVisible(),false);
+ await ask.click();
+ assert.equal(await page.getByLabel('Research question').inputValue(),'What is fictional?');
  await page.getByRole('button',{name:'Research with Wingman'}).click();
  await page.getByText('Source retrieval only',{exact:true}).waitFor();
  await page.locator('.wingman .result').first().waitFor();
