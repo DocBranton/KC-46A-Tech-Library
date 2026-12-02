@@ -5,12 +5,17 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "start:appkit": "NODE_ENV=production node appkit-server.mjs"
   },
   "author": "mc",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "sax": "1.6.1"
+    "sax": "1.6.1",
+    "@databricks/appkit": "0.106.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
