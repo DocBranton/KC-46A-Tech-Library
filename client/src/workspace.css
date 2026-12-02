@@ -39,7 +39,7 @@ aside form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}aside form b
 :root{--handling-h:24px;--shell-top:calc(112px + var(--handling-h))}
 body{padding-top:var(--handling-h);padding-bottom:var(--handling-h)}
 .handling-banner{position:fixed;left:0;right:0;height:var(--handling-h);z-index:1000;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;letter-spacing:.08em;text-align:center;line-height:1.2}
-.handling-top{top:0}.handling-bottom{bottom:0}.handling-cui{background:#753ca3}.handling-development{background:#334155}.handling-unverified{background:#78350f}
+.handling-top{top:0}.handling-bottom{bottom:0}.handling-cui{background:#753ca3}.handling-development,.handling-unverified{background:#753ca3}
 .portfolio-header{top:var(--handling-h)}.ribbon{top:calc(64px + var(--handling-h))}
 .workspace>aside{top:var(--shell-top);max-height:calc(100vh - var(--shell-top) - var(--handling-h))}
 .workspace>.portfolio-dock{top:var(--shell-top);height:calc(100vh - var(--shell-top) - var(--handling-h));max-height:calc(100vh - var(--shell-top) - var(--handling-h))}
