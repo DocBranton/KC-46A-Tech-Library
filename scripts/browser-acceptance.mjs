@@ -14,6 +14,19 @@ try {
  await page.getByText('Identity not established',{exact:true}).waitFor();
  const identity=await page.request.get('http://localhost:8000/api/me',{headers:{'x-forwarded-user':'synthetic-spoof'}});
  assert.equal(await identity.json(),null);
+ const label='CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED';
+ async function verifyBands(p){
+   const bands=p.locator('.handling-banner');
+   assert.equal(await bands.count(),2);
+   for(const band of await bands.all()){
+     assert.equal(await band.textContent(),label);
+     const css=await band.evaluate(el=>({color:getComputedStyle(el).backgroundColor,position:getComputedStyle(el).position,height:el.getBoundingClientRect().height}));
+     assert.deepEqual(css,{color:'rgb(117, 60, 163)',position:'fixed',height:24});
+   }
+ }
+ await verifyBands(page);
+ const spoof=await page.request.get('http://localhost:8000/api/status?informationHandling=cui',{headers:{'x-portfolio-handling-mode':'cui'}});
+ assert.equal((await spoof.json()).informationHandling,'development');
  await page.screenshot({path:'screenshots/01-mission-overview.png',fullPage:true});
  await page.getByRole('button',{name:'Explorer −',exact:true}).click();
  const rail=page.locator('.collapsed-explorer');
@@ -65,6 +78,7 @@ try {
  await page.screenshot({path:'screenshots/03-technical-document.png',fullPage:true});
  await page.locator('main article img').first().click();
  await page.getByRole('dialog',{name:'Technical illustration viewer'}).waitFor();
+ assert.deepEqual(await page.getByRole('dialog').locator('.handling-banner').allTextContents(),[label,label]);
  await page.getByRole('button',{name:'Zoom in'}).click();
  await page.getByRole('dialog').getByText('125%').waitFor();
  await page.screenshot({path:'screenshots/05-illustration-viewer.png'});
@@ -74,5 +88,12 @@ try {
  await page.getByRole('button',{name:'Find evidence'}).click();
  await page.locator('.evidence .result').first().waitFor();
  await page.screenshot({path:'screenshots/04-evidence-discovery.png',fullPage:true});
+ await page.setViewportSize({width:1366,height:768});
+ await verifyBands(page);
+ await page.screenshot({path:'screenshots/09-laptop-viewport.png'});
+ await page.goto('http://localhost:8000/');
+ await page.waitForFunction(expected=>document.querySelector('[data-handling-banner]')?.textContent===expected,label);
+ await verifyBands(page);
+ await page.screenshot({path:'screenshots/10-legacy-viewer.png'});
  assert.deepEqual(errors,[]);
 } finally {await browser.close()}
