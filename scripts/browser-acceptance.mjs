@@ -31,6 +31,12 @@ try {
  await page.getByRole('button',{name:'Narrow drawer',exact:true}).waitFor();
  await page.screenshot({path:'screenshots/06-expanded-wingman.png',fullPage:true});
  await page.getByRole('button',{name:'Narrow drawer',exact:true}).click();
+ await page.getByRole('heading',{name:'Capt. Mira',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Change',exact:true}).click();
+ await page.getByRole('button',{name:'Nova',exact:false}).click();
+ await page.getByRole('heading',{name:'Nova',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Change',exact:true}).click();
+ await page.getByRole('button',{name:'Capt. Mira',exact:false}).click();
  await page.getByLabel('Research question').fill('What is fictional?');
  await page.getByRole('button',{name:'Research with Wingman'}).click();
  await page.getByText('Source retrieval only',{exact:true}).waitFor();
@@ -50,6 +56,7 @@ try {
  await page.getByRole('dialog').getByText('125%').waitFor();
  await page.screenshot({path:'screenshots/05-illustration-viewer.png'});
  await page.getByRole('button',{name:'Close',exact:true}).click();
+ await page.locator('.wing-evidence summary').click();
  await page.getByRole('searchbox',{name:'Find evidence'}).count().then(async n=>{if(n)await page.getByRole('searchbox',{name:'Find evidence'}).fill('Fictional');else await page.getByLabel('Find evidence').fill('Fictional')});
  await page.getByRole('button',{name:'Find evidence'}).click();
  await page.locator('.evidence .result').first().waitFor();
