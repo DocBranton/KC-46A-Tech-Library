@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CorpusIndex, within } from './lib/corpus.mjs';
 import { renderDm, renderPm } from './lib/render.mjs';
+import {sourceFile,securityHeaders,sameOrigin} from './lib/security.mjs';
 import {makeWingman} from './lib/wingman.mjs';
 const wingman=makeWingman({host:process.env.DATABRICKS_HOST,token:process.env.DATABRICKS_TOKEN,allowedEndpoints:process.env.SI_ALLOWED_ENDPOINTS,enabled:process.env.SI_ENABLED==='1'});
 
@@ -114,8 +115,7 @@ function runPython(args) {
  * unreadable input, missing Python, timeout).
  */
 async function renderCgm(relPath, { format, picture, width }) {
-  const abs = path.resolve(index.root, relPath);
-  if (!within(index.root, abs)) throw new Error('path escapes the corpus');
+  const abs = await sourceFile(index.root, relPath, 16*1024*1024);
   const stat = await fs.stat(abs);
   const key = crypto
     .createHash('sha1')
@@ -133,6 +133,7 @@ async function renderCgm(relPath, { format, picture, width }) {
   const pending = cgmInFlight.get(key);
   if (pending) return pending;
 
+  if(cgmInFlight.size>=3)throw new Error('Conversion capacity reached');
   const job = (async () => {
     await fs.mkdir(CGM_CACHE_DIR, { recursive: true });
     const args = ['-m', 'cgmkit', abs, '--picture', String(picture), `--${format}`, cachePath];
@@ -227,6 +228,7 @@ async function handleApi(req, res, url) {
 
   if (route === '/api/wingman/models') return sendJson(res,200,await wingman.models());
   if (route === '/api/wingman/research') {
+    if(!sameOrigin(req))return sendJson(res,403,{error:'Cross-origin request rejected'});
     if(req.method!=='POST')return sendJson(res,405,{error:'POST required'});
     if(!String(req.headers['content-type']||'').startsWith('application/json'))return sendJson(res,415,{error:'JSON required'});
     let raw=''; for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>8192)return sendJson(res,413,{error:'Request too large'});}
@@ -255,7 +257,7 @@ async function handleApi(req, res, url) {
     if (!record || record.kind !== 'dm') return sendJson(res, 404, { error: 'Data module not found' });
     let bytes;
     try {
-      bytes = await fs.readFile(path.join(index.root, record.path));
+      bytes = await fs.readFile(await sourceFile(index.root,record.path,8*1024*1024));
     } catch {
       return sendJson(res, 404, { error: 'Source file is no longer readable' });
     }
@@ -269,7 +271,7 @@ async function handleApi(req, res, url) {
     if (!record || record.kind !== 'pm') return sendJson(res, 404, { error: 'Publication module not found' });
     let bytes;
     try {
-      bytes = await fs.readFile(path.join(index.root, record.path));
+      bytes = await fs.readFile(await sourceFile(index.root,record.path,8*1024*1024));
     } catch {
       return sendJson(res, 404, { error: 'Source file is no longer readable' });
     }
@@ -302,7 +304,8 @@ async function handleApi(req, res, url) {
     }
     res.writeHead(200, {
       'Content-Type': out.mime,
-      'Cache-Control': 'max-age=3600',
+      ...(out.mime==='image/svg+xml'?{'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}:{}),
+      'Cache-Control': 'private, no-store',
       'Content-Length': out.data.length,
     });
     return res.end(out.data);
@@ -316,13 +319,14 @@ async function handleApi(req, res, url) {
     if (!within(index.root, abs)) return sendJson(res, 403, { error: 'Path escapes the corpus' });
     let data;
     try {
-      data = await fs.readFile(abs);
+      data = await fs.readFile(await sourceFile(index.root,rel));
     } catch {
       return sendJson(res, 404, { error: 'Asset not found' });
     }
     const headers = {
+      ...(ext==='.svg'?{'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}:{}),
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
-      'Cache-Control': 'max-age=3600',
+      'Cache-Control': 'private, no-store',
       'Content-Length': data.length,
     };
     if (url.searchParams.get('download') || !MIME[ext]) {
@@ -336,8 +340,10 @@ async function handleApi(req, res, url) {
 }
 
 export async function handleRequest(req, res) {
-  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+  securityHeaders(res);
   try {
+    const url = new URL(req.url, 'http://localhost');
+    if(!['GET','HEAD'].includes(req.method)&&!(url.pathname==='/api/wingman/research'&&req.method==='POST'))return sendJson(res,405,{error:'Method not allowed'});
     if (url.pathname === '/healthz') {
       const ok = state.status === 'ready';
       return sendJson(res, ok ? 200 : 503, {
@@ -354,7 +360,7 @@ export async function handleRequest(req, res) {
       return sendText(res, 405, 'Method not allowed');
     }
     if (url.pathname === '/' || url.pathname === '/index.html') {
-      return sendFile(res, path.join(UI_DIR, 'index.html'));
+      return await sendFile(res, path.join(UI_DIR, 'index.html'));
     }
     if (url.pathname === '/workspace/' || url.pathname === '/workspace') {
       return await sendFile(res, path.join(UI_DIR, 'workspace', 'index.html'));
@@ -371,7 +377,7 @@ export async function handleRequest(req, res) {
     return sendText(res, 404, 'Not found');
   } catch (err) {
     console.error(err);
-    return sendJson(res, 500, { error: err.message || 'Internal server error' });
+    return sendJson(res, 500, { error: 'Internal server error' });
   }
 }
 
