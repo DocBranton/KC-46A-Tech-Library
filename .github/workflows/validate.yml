@@ -18,7 +18,10 @@ jobs:
       - run: npm test
       - run: npm run typecheck:ui && npm run build:ui
       - run: node --check appkit-server.mjs
-      - name: AppKit runtime smoke test
+      - name: AppKit runtime smoke test (synthetic configuration)
+        env:
+          DATABRICKS_HOST: https://localhost:443
+          DATABRICKS_TOKEN: synthetic-ci-placeholder
         run: |
           npm run start:appkit > /tmp/to-navigator.log 2>&1 &
           pid=$!
