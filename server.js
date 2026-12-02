@@ -206,6 +206,8 @@ function renderContext(record) {
 async function handleApi(req, res, url) {
   const route = url.pathname;
 
+  // Standalone viewer never trusts forwarded identity headers.
+  if (route === '/api/me') return sendJson(res,200,null);
   if (route === '/api/corpuses') {
     return sendJson(res, 200, { corpuses: await listCorpuses(), current: state.corpus });
   }
