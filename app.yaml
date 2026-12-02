@@ -8,6 +8,10 @@ command:
   - npm run build:ui && PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
 
 env:
+  - name: PUBS_ACK_MODE
+    value: synthetic
+  - name: PUBS_ACK_AUDIT_PATH
+    value: /tmp/ietm-cache/demo-acknowledgments.jsonl
   # Synthetic PoC only; changing banner does not grant authorization.
   - name: PORTFOLIO_HANDLING_MODE
     value: development
