@@ -156,6 +156,7 @@ function scrollToAnchor(id) {
 
 function setView(html) {
   view.innerHTML = html;
+  $('#evidenceContext').textContent = 'Select a data module to inspect its source context.';
 }
 
 /* ------------------------------ pages ----------------------------- */
@@ -225,6 +226,7 @@ async function showDm(path, anchor) {
     setView(`${docHead(data.meta, { kind: 'dm', parseError: data.parseError })}
       ${tocCard(data.toc, data.path)}
       <article class="article">${data.html || '<p class="empty">No content.</p>'}</article>`);
+    renderEvidenceContext(data.meta, data.path, 'DMC');
     if (anchor) requestAnimationFrame(() => scrollToAnchor(anchor));
   } catch (err) {
     setView(`<div class="error-box">Could not load data module.<br>${esc(err.message)}</div>`);
@@ -238,6 +240,7 @@ async function showPm(path) {
     const data = await api(`/api/pm?path=${encodeURIComponent(path)}`);
     setView(`${docHead(data.meta, { kind: 'pm', parseError: data.parseError })}
       <article class="article">${data.html || '<p class="empty">No entries.</p>'}</article>`);
+    renderEvidenceContext(data.meta, data.path, 'PMC');
   } catch (err) {
     setView(`<div class="error-box">Could not load publication.<br>${esc(err.message)}</div>`);
   }
@@ -278,7 +281,7 @@ async function showSearchPage(query) {
 function resultList(heading, data, href) {
   const rows = data.results.map((r) => `
     <li><a class="result-row" href="#/dm?path=${encodeURIComponent(r.path)}">
-      <div class="rr-title">${esc(r.title)}</div>
+      <div class="rr-title">${esc(r.title)}</div>${r.snippet ? `<div class="rr-snippet">${esc(r.snippet)}</div>` : ''}
       <div class="rr-meta">${esc(r.dmc)} · chapter ${esc(r.chapter ?? '??')} · ${esc(issueLabel(r.issue))}${r.issueDate ? ` · ${esc(r.issueDate)}` : ''}</div>
     </a></li>`).join('');
   const truncated = data.total > data.results.length
@@ -309,7 +312,7 @@ function showHome() {
     <section class="hero">
       <div class="kicker">TECHNICAL INTELLIGENCE WORKSPACE</div><h1>Discover authoritative technical knowledge</h1>
       <p>Browse the <b>${esc(state.corpus)}</b> corpus by publication, ATA chapter, or search.
-      Explore source XML, publication relationships and technical illustrations. Search currently matches indexed metadata; verify applicability and revision against the authorized source.</p>
+      Explore source XML, publication relationships and technical illustrations. Search matches indexed metadata and eligible document text; verify applicability and revision against the authorized source.</p>
     </section>
     <div class="capability-note">${state.cgmEnabled ? 'CGM conversion enabled' : 'CGM conversion deferred — SVG and raster illustrations remain available.'}${state.corpus === 'Sample' ? ' Synthetic demonstration only; not approved technical data.' : ''}</div>
     <div class="stat-grid">${cards}</div>
@@ -416,3 +419,27 @@ dialog.querySelectorAll('[data-zoom]').forEach(button => button.addEventListener
 dialog.querySelector('[data-reset]').addEventListener('click', () => setFigureZoom(100));
 dialog.querySelector('.close-figure').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => figureImage.removeAttribute('src'));
+
+function renderEvidenceContext(meta, path, kind) {
+  const id = kind === 'DMC' ? meta.dmc : meta.pmc;
+  $('#evidenceContext').innerHTML = '<dl class="evidence-meta">' +
+    [['Identifier',id],['Issue',issueLabel(meta.issue)],['Date',dateLabel(meta)],['Applicability',meta.applicability || 'Not established'],['Source path',path]].map(([label,value])=>'<dt>'+esc(label)+'</dt><dd>'+esc(value || 'Not available')+'</dd>').join('') +
+    '</dl><p class="evidence-warning">Verify currency and applicability against the authorized source.</p>';
+}
+let evidenceRequest = 0;
+$('#evidenceForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const q = $('#evidenceQuery').value.trim();
+  if (q.length < 2) return;
+  const sequence = ++evidenceRequest;
+  const target = $('#evidenceResults');
+  target.textContent = 'Searching…';
+  try {
+    const data = await api('/api/search?q='+encodeURIComponent(q)+'&limit=12');
+    if (sequence !== evidenceRequest) return;
+    target.innerHTML = '<p class="evidence-count">'+esc(data.total)+' matching modules</p>' + data.results.map(r =>
+      '<a class="evidence-result" href="#/dm?path='+encodeURIComponent(r.path)+'"><strong>'+esc(r.title)+'</strong><small>'+esc(r.dmc)+' · '+esc(issueLabel(r.issue))+'</small><span>'+esc(r.snippet || '')+'</span></a>').join('');
+  } catch(error) {
+    if (sequence === evidenceRequest) target.textContent = 'Search unavailable: '+error.message;
+  }
+});
