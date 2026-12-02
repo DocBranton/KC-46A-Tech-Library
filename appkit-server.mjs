@@ -1,0 +1,17 @@
+import { createApp, server } from '@databricks/appkit';
+import { boot, handleRequest } from './server.js';
+
+const viewerRoutes = new Set(['/','/index.html','/app.js','/styles.css','/favicon.ico','/healthz','/api/status','/api/corpuses','/api/stats','/api/publications','/api/chapters','/api/search','/api/dm','/api/pm','/api/cgm','/api/asset']);
+await boot();
+await createApp({
+  plugins: [server({staticPath:'ui', port:Number(process.env.DATABRICKS_APP_PORT || process.env.PORT || 8000)})],
+  onPluginsReady(appkit) {
+    appkit.server.extend(app => {
+      app.use((req,res,next) => {
+        if (!viewerRoutes.has(req.path)) return next();
+        if (!['GET','HEAD'].includes(req.method)) return res.sendStatus(405);
+        return handleRequest(req,res);
+      });
+    });
+  },
+});
