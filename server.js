@@ -1,5 +1,6 @@
-import { informationHandling } from './lib/information-handling.mjs';
 #!/usr/bin/env node
+import { informationHandling } from './lib/information-handling.mjs';
+import { createAcknowledgment, notice, noticeHash } from './lib/access-acknowledgment.mjs';
 // AFRL / 711 HPW / RHW
 // November 2026
 // Distribution C: U.S. Government Agencies and their Contractors
@@ -59,6 +60,29 @@ const state = {
 };
 
 let index = null;
+const acknowledgment=createAcknowledgment({
+ enabled:process.env.PUBS_ACK_MODE==='synthetic' && DEFAULT_CORPUS==='Sample' && informationHandling(process.env,DEFAULT_CORPUS)==='development',
+ auditPath:process.env.PUBS_ACK_AUDIT_PATH,
+ secure:process.env.PUBS_ACK_LOCAL_HTTP!=='1'
+});
+function accessPage(res,status=200,message=''){
+ const enabled=acknowledgment.enabled;
+ const label=enabled?'CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED':'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
+ const body='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Technical Data Access Acknowledgment</title><link rel="stylesheet" href="/styles.css"></head><body class="ack-page"><div class="handling-banner handling-top">'+label+'</div><main class="ack-card"><p class="ack-kicker">U.S. AIR FORCE · TECHNICAL PUBLICATIONS NAVIGATOR</p><h1>'+notice.title+'</h1><h2>DISTRIBUTION STATEMENT D</h2><p>'+xmlEscape(notice.text)+'</p><p class="ack-message" role="status">'+xmlEscape(message||(!enabled?'Access unavailable: operational acknowledgment configuration has not been approved.':''))+'</p>'+(enabled?'<form method="post" action="/acknowledgment"><input type="hidden" name="version" value="'+notice.version+'"><input type="hidden" name="hash" value="'+noticeHash+'"><label class="ack-check"><input type="checkbox" name="confirmed" value="yes"> I have read and acknowledge these requirements.</label><div class="ack-actions"><button name="decision" value="DECLINED">Decline</button><button name="decision" value="ACKNOWLEDGED">Acknowledge &amp; Continue</button></div></form>':'')+'<p class="ack-kicker">Notice '+notice.version+' · Synthetic test only</p></main><div class="handling-banner handling-bottom">'+label+'</div></body></html>';
+ return sendText(res,status,body,'text/html; charset=utf-8');
+}
+async function acknowledgmentRoute(req,res){
+ if(req.method==='GET'||req.method==='HEAD')return accessPage(res);
+ if(!sameOrigin(req)||!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return accessPage(res,403,'Invalid request.');
+ let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>2048)return accessPage(res,413,'Request too large.')}
+ const p=new URLSearchParams(raw),decision=p.get('decision');
+ if(decision==='ACKNOWLEDGED'&&p.get('confirmed')!=='yes')return accessPage(res,400,'Select the acknowledgment checkbox before continuing.');
+ try{const cookie=await acknowledgment.decide(req,decision,p.get('version'),p.get('hash'));res.setHeader('Set-Cookie',cookie);
+ if(decision==='DECLINED')return accessPage(res,403,'Access declined. No technical data has been released.');
+ res.writeHead(303,{'Location':'/workspace/','Cache-Control':'no-store'});return res.end();
+ }catch{return accessPage(res,503,'Acknowledgment could not be recorded. Access denied.')}
+}
+
 
 function sendJson(res, status, body) {
   const data = JSON.stringify(body);
@@ -350,18 +374,22 @@ export async function handleRequest(req, res) {
   securityHeaders(res);
   try {
     const url = new URL(req.url, 'http://localhost');
-    if(!['GET','HEAD'].includes(req.method)&&!(url.pathname==='/api/wingman/research'&&req.method==='POST'))return sendJson(res,405,{error:'Method not allowed'});
+    if(!['GET','HEAD'].includes(req.method)&&!(['/api/wingman/research','/acknowledgment'].includes(url.pathname)&&req.method==='POST'))return sendJson(res,405,{error:'Method not allowed'});
+    if (url.pathname === '/acknowledgment') return await acknowledgmentRoute(req,res);
     if (url.pathname === '/healthz') {
       const ok = state.status === 'ready';
       return sendJson(res, ok ? 200 : 503, {
         status: state.status,
-        corpus: state.corpus,
-        progress: state.progress,
-        error: state.error,
-        stats: index?.stats() ?? null,
+
       });
     }
-    if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+    if (url.pathname.startsWith('/api/')) {
+      if (!acknowledgment.valid(req)) return sendJson(res,403,{error:'Access acknowledgment required'});
+      return await handleApi(req,res,url);
+    }
+    if (['/','/index.html','/workspace','/workspace/','/workspace/index.html'].includes(url.pathname)&&!acknowledgment.valid(req)){
+      res.writeHead(303,{'Location':'/acknowledgment','Cache-Control':'no-store'});return res.end();
+    }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return sendText(res, 405, 'Method not allowed');
