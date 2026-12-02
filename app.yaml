@@ -8,6 +8,9 @@ command:
   - npm run build:ui && PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
 
 env:
+  # Synthetic PoC only; changing banner does not grant authorization.
+  - name: PORTFOLIO_HANDLING_MODE
+    value: development
   - name: CORPUS_NAME
     value: Sample
   - name: SI_ENABLED
