@@ -9,6 +9,8 @@ try {
  await page.goto('http://localhost:8000/workspace/');
  await page.getByRole('heading',{name:'Discover. Understand. Verify.'}).waitFor();
  await page.getByText('Synthetic demonstration only', {exact:false}).waitFor();
+ await page.locator('.workspace > aside').first().getByRole('link',{name:'Aircraft Maintenance Manual (AMM)',exact:true}).waitFor();
+ await page.locator('main .tiles').getByRole('link',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:false}).waitFor();
  await page.getByText('Identity not established',{exact:true}).waitFor();
  const identity=await page.request.get('http://localhost:8000/api/me',{headers:{'x-forwarded-user':'synthetic-spoof'}});
  assert.equal(await identity.json(),null);
