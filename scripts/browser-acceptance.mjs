@@ -71,7 +71,9 @@ try {
  assert.equal(await rail.locator('svg,img').count(),0);
  await rail.getByRole('link',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:true}).click();
  await page.locator('main .result').first().waitFor();
+ await rail.locator('a[aria-current="page"]').filter({hasText:'SIMR'}).waitFor();
  assert.equal(await rail.getByRole('link',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:true}).getAttribute('aria-current'),'page');
+ await page.getByRole('heading',{name:'Structural Inspection & Maintenance Requirements (SIMR)',exact:true}).waitFor();
  await page.screenshot({path:'screenshots/08-collapsed-publication-menu.png',fullPage:true});
  await page.getByRole('button',{name:'Explorer +',exact:true}).click();
  await page.getByRole('link',{name:'Mission overview',exact:true}).click();
