@@ -45,7 +45,7 @@ function IdentityCluster(){
 }
 function HandlingBanner({mode,position}:{mode?:Status['informationHandling'];position:'top'|'bottom'}){
  const state=mode==='cui'?'cui':mode==='development'?'development':'unverified';
- const label=state==='cui'?'CUI':state==='development'?'DEVELOPMENT · NO CUI':'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
+ const label=state==='cui'?'CUI':state==='development'?'CUI — DEMONSTRATION ONLY · NO CUI AUTHORIZED':'HANDLING STATUS NOT VERIFIED · DO NOT ENTER CUI';
  return <div className={'handling-banner handling-'+state+' handling-'+position} aria-label={'Information handling: '+label}>{label}</div>
 }
 function App(){
