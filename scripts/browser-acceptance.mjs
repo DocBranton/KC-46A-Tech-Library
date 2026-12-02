@@ -52,6 +52,17 @@ try {
  const heroResponse=await page.request.get(base+imageInfo.src);
  assert.equal(heroResponse.status(),200);
  assert.match(heroResponse.headers()['content-type'],/^image\/jpeg/);
+ const logo=page.locator('.hero-brand-art');
+ await logo.waitFor({state:'visible'});
+ const logoInfo=await logo.evaluate(async img=>{await img.decode();const r=img.getBoundingClientRect();const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let transparent=false;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0){transparent=true;break}}return {src:img.getAttribute('src'),width:img.naturalWidth,height:img.naturalHeight,renderedWidth:r.width,renderedHeight:r.height,transparent}});
+ assert.match(logoInfo.src,/\/Logo\.png$/);
+ assert.ok(logoInfo.transparent,'Logo must contain fully transparent pixels');
+ assert.ok(Math.abs(logoInfo.renderedWidth/logoInfo.renderedHeight-logoInfo.width/logoInfo.height)<0.02,'Logo aspect ratio must be preserved');
+ assert.ok(logoInfo.renderedHeight<=220.5);
+ const logoResponse=await page.request.get(base+logoInfo.src);
+ assert.equal(logoResponse.status(),200);
+ assert.match(logoResponse.headers()['content-type'],/^image\/png/);
+ assert.equal(await page.locator('.hero-branding .hero-aircraft-name,.hero-branding .hero-tagline').count(),0);
  await page.screenshot({path:'screenshots/01-mission-overview.png',fullPage:true});
  await page.getByRole('button',{name:'Explorer −',exact:true}).click();
  const rail=page.locator('.collapsed-explorer');
