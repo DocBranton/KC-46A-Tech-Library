@@ -51,7 +51,7 @@ jobs:
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       DATABRICKS_AUTH_TYPE: oauth-m2m
-      BUNDLE_VAR_app_name: ${{ vars.DATABRICKS_APP_NAME }}
+      BUNDLE_VAR_app_name: tech-pubs-navigator
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
