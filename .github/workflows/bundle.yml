@@ -114,11 +114,10 @@ jobs:
             exit 1
           fi
           echo 'OAuth M2M identity verified.'
-      - name: Check personal source directory
+      - name: Report personal source destination
         run: |
-          parent="/Workspace/Users/$BUNDLE_VAR_app_manager/.bundle/technical-publications-navigator"
-          databricks workspace get-status "$parent" --output json | jq -e '.object_type == "DIRECTORY"' >/dev/null
-          echo "Source destination: $parent/$BUNDLE_TARGET/files"
+          echo "DAB will create and sync /Workspace/Users/$BUNDLE_VAR_app_manager/.bundle/technical-publications-navigator/$BUNDLE_TARGET/files"
+          echo "The authenticated service principal must already have sufficient workspace permissions; no automatic privilege escalation."
       - name: Stage and validate only
         run: |
           python3 scripts/prepare-bundle.py --require-lock

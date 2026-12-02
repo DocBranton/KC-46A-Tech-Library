@@ -48,9 +48,12 @@ Commercial PoC target host: https://dbc-045433f3-7964.cloud.databricks.com (work
 
 The commercial deployment workflow offers personal-quota-test (a distinct app and
 bundle state) and dev (the existing app, retaining the original deployment state).
-Both targets sync source to the designated user's personal workspace. Before either
-run, create the folder .bundle/technical-publications-navigator under the designated
-user's home and grant the GitHub service principal CAN_MANAGE on that folder only.
+Both targets sync source to the designated user's personal workspace. The bundle
+creates its configured file_path during deployment; no manual directory preparation
+is required. The deployment identity must already have permission to create the path
+under the destination user's home. If the platform denies access, stop and report
+the authorization error; do not escalate privileges, change identities or silently
+fall back to another directory.
 Do not change the existing dev root_path or state_path.
 If the parallel app is rejected by quota, retain the error and select dev to relocate
 the existing app source. No automatic retry, quota bypass, deletion or destruction.
