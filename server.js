@@ -410,6 +410,7 @@ export async function handleRequest(req, res) {
       try { return await sendFile(res,path.join(UI_DIR,'workspace','hero',path.basename(url.pathname))); }
       catch (err) { if(err.code==='ENOENT')return sendText(res,404,'Hero asset not installed');throw err; }
     }
+    if (url.pathname === '/desktop-fit.js') return sendFile(res, path.join(UI_DIR, 'desktop-fit.js'));
     if (url.pathname === '/app.js') return sendFile(res, path.join(UI_DIR, 'app.js'));
     if (url.pathname === '/styles.css') return sendFile(res, path.join(UI_DIR, 'styles.css'));
     if (url.pathname === '/favicon.ico') {

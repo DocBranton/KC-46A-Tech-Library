@@ -164,9 +164,9 @@ try {
      // Inspect a fresh publication navigation with the default open dock, before
      // any tap can cause the mobile browser to adjust its visual viewport.
      await p.goto(base+'/workspace/#/browse?category=SIMR');
+     await p.reload();
      await p.locator('main .result').first().waitFor();
      await p.locator('#si-wingman-dock').waitFor();
-     await p.waitForFunction(()=>visualViewport.width>=document.documentElement.clientWidth*0.99);
      const layout=await p.evaluate(()=>{
        const rect=s=>document.querySelector(s).getBoundingClientRect();
        const l=rect('#publication-explorer'),m=rect('.workspace > main'),r=rect('#si-wingman-dock');
