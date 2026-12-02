@@ -12,3 +12,15 @@ test('source boundary rejects traversal, symlink escape and excessive input',asy
 test('cross origin requests rejected',()=>{assert.equal(sameOrigin({headers:{origin:'https://bad.example',host:'good.example'}}),false);assert.equal(sameOrigin({headers:{origin:'https://good.example',host:'good.example'}}),true);assert.equal(sameOrigin({headers:{'sec-fetch-site':'cross-site'}}),false)});
 test('OAuth credentials cached and requests coalesced',async()=>{let calls=0;const provider=workspaceTokenProvider({host:'https://workspace.example',clientId:'synthetic',clientSecret:'synthetic',fetcher:async(url,opts)=>{calls++;assert.equal(url,'https://workspace.example/oidc/v1/token');assert.equal(opts.redirect,'error');return {ok:true,json:async()=>({access_token:'mock-token',expires_in:3600})}}});assert.deepEqual(await Promise.all([provider(),provider()]),['mock-token','mock-token']);assert.equal(await provider(),'mock-token');assert.equal(calls,1)});
 test('OAuth failure does not silently fall back to PAT',async()=>{const provider=workspaceTokenProvider({host:'https://workspace.example',clientId:'x',clientSecret:'y',token:'fallback',fetcher:async()=>({ok:false})});await assert.rejects(provider())});
+
+test('Databricks proxy validates canonical public origin, not internal Host or forwarded headers',()=>{
+ const appUrl='https://navigator.example';
+ const request=(origin,extra={})=>({headers:{host:'127.0.0.1:8000',origin,...extra}});
+ assert.equal(sameOrigin(request(appUrl),appUrl),true);
+ assert.equal(sameOrigin(request('https://evil.example',{'x-forwarded-host':'evil.example'}),appUrl),false);
+ assert.equal(sameOrigin(request('http://navigator.example'),appUrl),false);
+ assert.equal(sameOrigin(request('null'),appUrl),false);
+ assert.equal(sameOrigin(request(undefined),appUrl),false);
+ assert.equal(sameOrigin(request(appUrl,{'sec-fetch-site':'cross-site'}),appUrl),false);
+ assert.equal(sameOrigin(request(appUrl),'invalid'),false);
+});
