@@ -52,7 +52,7 @@ jobs:
           tmp=$(mktemp -d)
           cp -R corpuses/Sample/. "$tmp/"
           printf "BEGMF 'Synthetic'; MFVERSION 1; BEGPIC 'Geometry'; VDCEXT 0 0 100 100; BEGPICBODY; LINE 10 10 90 90; ENDPIC; ENDMF;" > "$tmp/Graphics/CI-DEMO.cgm"
-          CORPUS_DIR="$tmp" CORPUS_NAME=Sample CACHE_DIR="$tmp/.cache" CGM_ENABLED=1 node server.js > /tmp/browser-server.log 2>&1 &
+          CORPUS_DIR="$tmp" CORPUS_NAME=Sample PORTFOLIO_HANDLING_MODE=development CACHE_DIR="$tmp/.cache" CGM_ENABLED=1 node server.js > /tmp/browser-server.log 2>&1 &
           pid=$!
           trap 'kill $pid 2>/dev/null || true; cat /tmp/browser-server.log; rm -rf "$tmp"' EXIT
           curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/healthz
@@ -87,4 +87,4 @@ jobs:
           trap 'kill $pid 2>/dev/null || true' EXIT
           curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/healthz
           curl --fail http://localhost:8000/api/status
-          curl --fail http://localhost:8000/workspace/ | grep 'TO Navigator'
+          curl --fail http://localhost:8000/workspace/ | grep -E 'TO Navigator|Technical Publications Navigator'
