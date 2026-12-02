@@ -10,6 +10,8 @@ command:
 env:
   - name: CORPUS_NAME
     value: Sample
+  - name: SI_ENABLED
+    value: '0'
   - name: CGM_ENABLED
     value: '0'
   - name: CACHE_DIR
