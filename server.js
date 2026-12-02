@@ -324,7 +324,7 @@ async function handleApi(req, res, url) {
   return sendJson(res, 404, { error: 'Unknown API route' });
 }
 
-const server = http.createServer(async (req, res) => {
+export async function handleRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
   try {
     if (url.pathname === '/healthz') {
@@ -356,9 +356,9 @@ const server = http.createServer(async (req, res) => {
     console.error(err);
     return sendJson(res, 500, { error: err.message || 'Internal server error' });
   }
-});
+}
 
-async function boot() {
+export async function boot() {
   const root = corpusPath();
   console.log(`Corpus root: ${root}`);
   console.log(`Cache directory: ${CACHE_DIR}`);
@@ -410,8 +410,11 @@ console.log('November 2026');
 console.log('Distribution C: U.S. Government Agencies and their Contractors');
 console.log('');
 
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const server = http.createServer(handleRequest);
 server.listen(PORT, () => {
   console.log(`S1000D viewer listening on http://localhost:${PORT}`);
   console.log(`Corpus: ${state.corpus}`);
   boot();
 });
+}
