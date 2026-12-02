@@ -5,7 +5,7 @@
 command:
   - sh
   - -c
-  - PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
+  - npm run build:ui && PORT=${DATABRICKS_APP_PORT} exec npm run start:appkit
 
 env:
   - name: CORPUS_NAME
