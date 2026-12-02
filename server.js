@@ -80,7 +80,7 @@ async function acknowledgmentRoute(req,res){
  try{const cookie=await acknowledgment.decide(req,decision,p.get('version'),p.get('hash'));res.setHeader('Set-Cookie',cookie);
  if(decision==='DECLINED')return accessPage(res,403,'Access declined. No technical data has been released.');
  res.writeHead(303,{'Location':'/workspace/','Cache-Control':'no-store'});return res.end();
- }catch{return accessPage(res,503,'Acknowledgment could not be recorded. Access denied.')}
+ }catch(err){console.error('Acknowledgment write failed:',err?.code||err?.name||'Error');return accessPage(res,503,'Acknowledgment could not be recorded. Access denied.')}
 }
 
 
