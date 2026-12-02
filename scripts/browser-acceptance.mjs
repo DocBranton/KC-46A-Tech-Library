@@ -43,6 +43,15 @@ try {
  await verifyBands(page);
  const spoof=await page.request.get('http://localhost:8000/api/status?informationHandling=cui',{headers:{'x-portfolio-handling-mode':'cui'}});
  assert.equal((await spoof.json()).informationHandling,'development');
+ const heroImage=page.locator('.hero-aircraft-background');
+ await heroImage.waitFor({state:'attached'});
+ const imageInfo=await heroImage.evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.getAttribute('src'),fit:getComputedStyle(img).objectFit}});
+ assert.ok(imageInfo.width>0&&imageInfo.height>0);
+ assert.match(imageInfo.src,/\/IMG_0145\.jpeg$/);
+ assert.equal(imageInfo.fit,'contain');
+ const heroResponse=await page.request.get(base+imageInfo.src);
+ assert.equal(heroResponse.status(),200);
+ assert.match(heroResponse.headers()['content-type'],/^image\/jpeg/);
  await page.screenshot({path:'screenshots/01-mission-overview.png',fullPage:true});
  await page.getByRole('button',{name:'Explorer −',exact:true}).click();
  const rail=page.locator('.collapsed-explorer');
