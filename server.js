@@ -75,7 +75,8 @@ function accessPage(res,status=200,message=''){
 }
 async function acknowledgmentRoute(req,res){
  if(req.method==='GET'||req.method==='HEAD')return accessPage(res);
- if(!sameOrigin(req)||!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return accessPage(res,403,'Invalid request.');
+ if(!sameOrigin(req)){console.warn('Acknowledgment rejected: origin validation');return accessPage(res,403,'Request origin could not be verified. Open the application directly and try again.');}
+ if(!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return accessPage(res,415,'Unsupported acknowledgment form format.');
  let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>2048)return accessPage(res,413,'Request too large.')}
  const p=new URLSearchParams(raw),decision=p.get('decision');
  if(decision==='ACKNOWLEDGED'&&p.get('confirmed')!=='yes')return accessPage(res,400,'Select the acknowledgment checkbox before continuing.');
