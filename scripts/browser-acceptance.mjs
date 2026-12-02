@@ -18,6 +18,12 @@ try {
  await page.locator('main article img').first().waitFor();
  await page.locator('main article img').first().evaluate(img=>img.decode());
  await page.screenshot({path:'screenshots/03-technical-document.png',fullPage:true});
+ await page.locator('main article img').first().click();
+ await page.getByRole('dialog',{name:'Technical illustration viewer'}).waitFor();
+ await page.getByRole('button',{name:'Zoom in'}).click();
+ await page.getByRole('dialog').getByText('125%').waitFor();
+ await page.screenshot({path:'screenshots/05-illustration-viewer.png'});
+ await page.getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('searchbox',{name:'Find evidence'}).count().then(async n=>{if(n)await page.getByRole('searchbox',{name:'Find evidence'}).fill('Fictional');else await page.getByLabel('Find evidence').fill('Fictional')});
  await page.getByRole('button',{name:'Find evidence'}).click();
  await page.locator('.evidence .result').first().waitFor();
