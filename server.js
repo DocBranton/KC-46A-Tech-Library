@@ -1,3 +1,4 @@
+import { informationHandling } from './lib/information-handling.mjs';
 #!/usr/bin/env node
 // AFRL / 711 HPW / RHW
 // November 2026
@@ -215,6 +216,7 @@ async function handleApi(req, res, url) {
   if (route === '/api/status') {
     return sendJson(res, 200, {
       corpus: state.corpus,
+      informationHandling: informationHandling(process.env,state.corpus),
       cgmEnabled: CGM_ENABLED,
       status: state.status,
       progress: state.progress,
