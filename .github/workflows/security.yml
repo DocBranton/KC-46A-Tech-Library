@@ -1,0 +1,93 @@
+name: Security and Release Evidence
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Initialize evidence
+        run: |
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/commit.txt
+          git show -s --format=%T HEAD > evidence/tree.txt
+          printf '%s\n' "$GITHUB_RUN_ID" > evidence/run.txt
+      - name: Resolve dependencies without lifecycle scripts
+        run: npm install --ignore-scripts
+      - name: JavaScript SBOM
+        run: |
+          npm sbom --sbom-format cyclonedx > evidence/node-sbom.cdx.json
+          cp package-lock.json evidence/package-lock.json
+      - name: Python SBOM and dependency audit
+        id: python
+        run: |
+          python -m venv /tmp/to-navigator-deps
+          /tmp/to-navigator-deps/bin/pip install -r requirements.txt
+          python -m pip install pip-audit cyclonedx-bom
+          /tmp/to-navigator-deps/bin/pip freeze > evidence/python-resolved.txt
+          cyclonedx-py environment /tmp/to-navigator-deps/bin/python -o evidence/python-sbom.cdx.json
+          pip-audit -r evidence/python-resolved.txt --format json --output evidence/python-audit.json
+        continue-on-error: true
+      - name: npm vulnerability audit
+        id: npm
+        run: npm audit --audit-level=high --json > evidence/npm-audit.json
+        continue-on-error: true
+      - name: Static application security testing
+        id: sast
+        run: |
+          python -m pip install semgrep
+          semgrep scan --config p/javascript --config p/typescript --config p/python --config p/owasp-top-ten --metrics=off --disable-version-check --error --json --output evidence/semgrep.json --exclude node_modules --exclude evidence --exclude corpuses .
+        continue-on-error: true
+      - name: Secret detection
+        id: secrets
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.2 git /repo --redact --report-format json --report-path /repo/evidence/gitleaks.json
+        continue-on-error: true
+      - name: Configuration and filesystem vulnerability scan
+        id: config
+        run: |
+          docker run --rm -v "$PWD:/repo" aquasec/trivy:0.69.3 fs --scanners misconfig,vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output /repo/evidence/trivy.json --skip-dirs /repo/node_modules --skip-dirs /repo/evidence /repo
+        continue-on-error: true
+      - name: Malware scan
+        id: malware
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clamav
+          sudo freshclam
+          clamscan -r --infected --exclude-dir='(^|/)(node_modules|evidence|\.git)($|/)' . > evidence/clamav.txt
+        continue-on-error: true
+      - name: Release evidence and fail-closed gate
+        if: always()
+        env:
+          PYTHON_RESULT: ${{ steps.python.outcome }}
+          NPM_RESULT: ${{ steps.npm.outcome }}
+          SAST_RESULT: ${{ steps.sast.outcome }}
+          SECRETS_RESULT: ${{ steps.secrets.outcome }}
+          CONFIG_RESULT: ${{ steps.config.outcome }}
+          MALWARE_RESULT: ${{ steps.malware.outcome }}
+        run: |
+          mkdir -p evidence
+          python scripts/security-evidence.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: to-navigator-security-evidence-${{ github.sha }}
+          path: evidence/
+          retention-days: 90
+          if-no-files-found: error
