@@ -2,6 +2,12 @@ name: DAB validation
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Provision and deploy the authorized synthetic commercial PoC'
+        type: boolean
+        default: false
+        required: true
 permissions:
   contents: read
 jobs:
@@ -42,9 +48,12 @@ jobs:
           path: bundle-source/manifest.json
           if-no-files-found: error
   authenticated-validate:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: bundle-contract
     runs-on: ubuntu-latest
+    concurrency:
+      group: tech-pubs-navigator-commercial
+      cancel-in-progress: false
     environment: appkit-validation
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
@@ -56,6 +65,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check approved release baseline
+        if: inputs.deploy
+        run: |
+          git diff --exit-code 45fbd24dc51fe9f7218302c911d9260c184addda HEAD -- . ':(exclude).github/workflows/bundle.yml'
       - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
         with:
           version: '1.25.0'
@@ -83,3 +97,22 @@ jobs:
         run: |
           python3 scripts/prepare-bundle.py --require-lock
           databricks bundle validate -t dev
+      - name: Provision and deploy bundle
+        if: inputs.deploy
+        run: databricks bundle deploy -t dev
+      - name: Start application
+        if: inputs.deploy
+        run: databricks bundle run navigator -t dev
+      - name: Verify application running
+        if: inputs.deploy
+        timeout-minutes: 15
+        run: |
+          for i in $(seq 1 40); do
+            state=$(databricks apps get "$BUNDLE_VAR_app_name" --output json | jq -r '.app_status.state')
+            echo "Attempt $i/40: state=$state"
+            if [ "$state" = RUNNING ]; then exit 0; fi
+            if [ "$state" = CRASHED ] || [ "$state" = ERROR ]; then exit 1; fi
+            sleep 15
+          done
+          echo '::error::Application did not reach RUNNING state.'
+          exit 1
