@@ -46,12 +46,12 @@ try {
  const heroImage=page.locator('.hero-aircraft-background');
  await heroImage.waitFor({state:'attached'});
  const imageInfo=await heroImage.evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.getAttribute('src'),fit:getComputedStyle(img).objectFit}});
- assert.ok(imageInfo.width>0&&imageInfo.height>0);
- assert.match(imageInfo.src,/\/IMG_0145\.jpeg$/);
- assert.equal(imageInfo.fit,'cover');
+ assert.equal(imageInfo.width,2000);assert.equal(imageInfo.height,179);
+ assert.match(imageInfo.src,/\/kc46-hero\.webp$/);
+ assert.equal(imageInfo.fit,'contain');
  const heroResponse=await page.request.get(base+imageInfo.src);
  assert.equal(heroResponse.status(),200);
- assert.match(heroResponse.headers()['content-type'],/^image\/jpeg/);
+ assert.match(heroResponse.headers()['content-type'],/^image\/webp/);
  const logo=page.locator('.hero-brand-art');
  await logo.waitFor({state:'visible'});
  const logoInfo=await logo.evaluate(async img=>{await img.decode();const r=img.getBoundingClientRect();const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let transparent=false;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0){transparent=true;break}}return {src:img.getAttribute('src'),width:img.naturalWidth,height:img.naturalHeight,renderedWidth:r.width,renderedHeight:r.height,transparent}});
@@ -65,7 +65,7 @@ try {
  assert.equal(await page.locator('.hero-branding .hero-aircraft-name,.hero-branding .hero-tagline').count(),0);
  const header=page.locator('header.layered-hero');
  const bounds=await header.boundingBox(), menu=await page.locator('#publication-explorer').boundingBox(), brand=await page.locator('.hero-branding').boundingBox();
- assert.equal(bounds.x,0);assert.equal(bounds.y,24);assert.equal(bounds.width,3440);assert.equal(bounds.height,400);assert.equal(brand.width,menu.width);
+ assert.equal(bounds.x,0);assert.equal(bounds.y,24);assert.equal(bounds.width,3440);assert.ok(Math.abs(bounds.height-3440*179/2000)<1);assert.equal(brand.width,menu.width);
  assert.equal(await page.locator('.portfolio-header .brand-title').count(),0);
  await page.screenshot({path:'screenshots/01-mission-overview.png',fullPage:true});
  await page.getByRole('button',{name:'Collapse hero'}).click();

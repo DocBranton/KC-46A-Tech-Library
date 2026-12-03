@@ -29,7 +29,7 @@ def allowed(name):
     if name.startswith("ui/workspace/"):
         return False  # Vite output is rebuilt by the app runtime.
     if name.startswith("client/public/hero/"):
-        return name.rsplit("/", 1)[-1] in {"IMG_0145.jpeg", "Logo.png", "usaf-horizontal-white.png"}
+        return name.rsplit("/", 1)[-1] in {"kc46-hero.webp", "Logo.png", "usaf-horizontal-white.png"}
     return pathlib.PurePosixPath(name).suffix.lower() in {".js", ".mjs", ".cjs", ".ts", ".tsx", ".css", ".html", ".json", ".py", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2"}
 
 def git(*args):
@@ -44,7 +44,7 @@ def main():
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         members = [m for m in tar if allowed(m.name) and not m.isdir()]
         names = {m.name for m in members}
-        required = (FILES if args.require_lock else FILES - {"package-lock.json"}) | {"client/public/hero/IMG_0145.jpeg", "client/public/hero/Logo.png", "corpuses/Sample/Manifest.txt", "corpuses/Sample/Graphics/ICN-DEMO-001.svg"}
+        required = (FILES if args.require_lock else FILES - {"package-lock.json"}) | {"client/public/hero/kc46-hero.webp", "client/public/hero/Logo.png", "corpuses/Sample/Manifest.txt", "corpuses/Sample/Graphics/ICN-DEMO-001.svg"}
         missing = required - names
         if missing:
             raise SystemExit("Missing required payload files: " + ", ".join(sorted(missing)))
