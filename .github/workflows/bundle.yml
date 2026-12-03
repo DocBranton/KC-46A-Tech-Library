@@ -83,7 +83,7 @@ jobs:
       - name: Check approved release baseline
         if: inputs.deploy
         run: |
-          git diff --exit-code a29888b284ffdb9c94d8f0e4700deee6d59377eb HEAD -- . ':(exclude).github/workflows/bundle.yml' ':(exclude)databricks.yml' ':(exclude)docs/DAB-DEPLOYMENT.md'
+          git diff --exit-code 1f30ec2265aaee6eb34e5c4c628d33a7b2cebf0e HEAD -- . ':(exclude).github/workflows/bundle.yml' ':(exclude)databricks.yml' ':(exclude)docs/DAB-DEPLOYMENT.md'
       - uses: databricks/setup-cli@4f41a4c5291b531c1bb1e5760d677999cd484f89
         with:
           version: '1.25.0'
