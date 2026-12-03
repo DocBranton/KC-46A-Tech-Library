@@ -75,3 +75,9 @@ header.layered-hero .hero-compact{display:flex;align-items:center;padding:0;gap:
 .workspace>.portfolio-dock{top:var(--shell-top)}
 @media(max-width:1150px){header.layered-hero{height:280px;min-height:280px}header.layered-hero .hero-branding{width:240px;flex-basis:240px}header.layered-hero .header-context{margin:8px;flex-wrap:wrap;justify-content:flex-end}.compact-wordmark{width:240px}.compact-aircraft{display:none}.workspace>aside,.workspace>.portfolio-dock{top:auto}}
 @media(max-width:700px){header.layered-hero .header-context>strong,header.layered-hero .release,header.layered-hero .identity-cluster{display:none}header.layered-hero .hero-branding{width:180px;flex-basis:180px}.compact-wordmark{width:180px}.compact-wordmark b{font-size:12px}}
+
+/* Exact uploaded KC-46 hero (2000 × 179); no cropping or distortion. */
+header.layered-hero.hero-expanded{height:auto;min-height:0;aspect-ratio:2000 / 179}
+header.layered-hero .hero-aircraft-background{object-fit:contain;object-position:center}
+/* Keep existing controls usable on narrow screens while fitting artwork intact. */
+@media(max-width:1150px){header.layered-hero.hero-expanded{min-height:160px}header.layered-hero .hero-brand-art{max-height:120px;width:auto;max-width:100%}}

@@ -50,7 +50,7 @@ jobs:
               assert hashlib.sha256((root / "app" / name).read_bytes()).hexdigest() == digest
           assert all(n.startswith("corpuses/Sample/") for n in files if n.startswith("corpuses/"))
           assert "client/public/hero/Logo.png" in files
-          assert "client/public/hero/IMG_0145.jpeg" in files
+          assert "client/public/hero/kc46-hero.webp" in files
           assert not any(n.startswith(".github/") for n in files)
           print("Payload integrity verified")
           PY
