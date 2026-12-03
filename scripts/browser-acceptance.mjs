@@ -149,5 +149,44 @@ try {
  await page.waitForFunction(expected=>document.querySelector('[data-handling-banner]')?.textContent===expected,label);
  await verifyBands(page);
  await page.screenshot({path:'screenshots/10-legacy-viewer.png'});
+ // VC-MOBILE-01: native browser viewport scaling; no mobile reflow.
+ for(const [orientation,viewport] of Object.entries({portrait:{width:390,height:844},landscape:{width:844,height:390}})){
+   const phone=await browser.newContext({viewport,deviceScaleFactor:3,isMobile:true,hasTouch:true});
+   try{
+     const p=await phone.newPage();
+     await p.goto(base+'/workspace/');
+     await p.getByRole('heading',{name:'Technical Data Access Acknowledgment'}).waitFor();
+     assert.match(await p.locator('meta[name=viewport]').getAttribute('content'),/width=device-width/);
+     await p.getByRole('checkbox').check();
+     await p.getByRole('button',{name:'Acknowledge & Continue'}).click();
+     await p.waitForURL(base+'/workspace/');
+     await p.locator('main .tiles').waitFor();
+     // Inspect a fresh publication navigation with the default open dock, before
+     // any tap can cause the mobile browser to adjust its visual viewport.
+     await p.goto(base+'/workspace/#/browse?category=SIMR');
+     await p.reload();
+     await p.locator('main .result').first().waitFor();
+     await p.locator('#si-wingman-dock').waitFor();
+     const layout=await p.evaluate(()=>{
+       const rect=s=>document.querySelector(s).getBoundingClientRect();
+       const l=rect('#publication-explorer'),m=rect('.workspace > main'),r=rect('#si-wingman-dock');
+       return {width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,scale:visualViewport.scale,visualWidth:visualViewport.width,left:l.x,center:m.x,right:r.x,end:r.right,hero:rect('header.layered-hero').width,navWrap:getComputedStyle(document.querySelector('.ribbon')).flexWrap};
+     });
+     console.log('Desktop Fit',orientation,JSON.stringify(layout));
+     await p.screenshot({path:'screenshots/12-mobile-'+orientation+'.png'});
+     assert.ok(layout.width>=1919,'Desktop layout viewport required');
+     assert.ok(layout.scale<1,'Phone must scale desktop layout');
+     assert.ok(layout.visualWidth>=layout.width*0.99,'Entire canvas must fit initially');
+     assert.ok(layout.left<layout.center&&layout.center<layout.right,'Three columns must remain side by side');
+     assert.ok(layout.end<=layout.width+2&&layout.scrollWidth<=layout.width+2,'No initial horizontal overflow');
+     assert.equal(layout.hero,layout.width);
+     assert.equal(layout.navWrap,'nowrap');
+     await verifyBands(p);
+     await p.goto(base+'/');
+     await p.waitForFunction(expected=>document.querySelector('[data-handling-banner]')?.textContent===expected,label);
+     assert.ok(await p.evaluate(()=>document.documentElement.clientWidth>=1919&&visualViewport.scale<1));
+     await p.screenshot({path:'screenshots/13-classic-mobile-'+orientation+'.png'});
+   }finally{await phone.close()}
+ }
  assert.deepEqual(errors,[]);
 } finally {await browser.close()}
